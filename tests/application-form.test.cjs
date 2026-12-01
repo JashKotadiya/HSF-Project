@@ -41,7 +41,8 @@ async function submit(t, mode) {
   await ui.settle();
   ui.fill();
   const formText = ui.text();
-  await ui.submit();
+  if (mode === 'overlapping-submit') await Promise.all([ui.submit(), ui.submit()]);
+  else await ui.submit();
   await ui.settle();
   const count = (prefix, method) => calls.filter(call => call.path.startsWith(prefix) && call.method === method).length;
   const insert = calls.find(call => call.path === '/rest/v1/applications' && call.method === 'POST');
@@ -62,6 +63,13 @@ test('an Active project accepts a normal submission', async t => {
   assert.equal(result.uploads, 1);
   assert.equal(result.inserts, 1);
   assert.equal(result.removals, 0);
+});
+
+test('overlapping submissions upload and save the application only once', async t => {
+  const result = await submit(t, 'overlapping-submit');
+  assert.match(result.ui.text(), /Application submitted!/);
+  assert.equal(result.uploads, 1);
+  assert.equal(result.inserts, 1);
 });
 
 test('the application never stores the applicant\'s login email, and says it stays private', async t => {
