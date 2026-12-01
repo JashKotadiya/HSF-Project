@@ -8,6 +8,8 @@ const permissionError = { code: '42501', message: 'new row violates row-level se
 
 async function submit(t, mode) {
   const calls = [];
+  const storedFiles = new Set();
+  let application = null;
   let projectReads = 0, applicationReads = 0;
   const ui = mount(async (input, init = {}) => {
     const url = new URL(input);
@@ -15,6 +17,8 @@ async function submit(t, mode) {
     calls.push({ path: url.pathname, method, body: init.body });
     if (url.pathname === '/rest/v1/applications' && method === 'GET') {
       applicationReads++;
+      if (mode === 'lost-response-unverified' && applicationReads > 1) return json({ message: 'Unavailable' }, 503);
+      if (application) return json(application);
       return json(mode === 'duplicate' && applicationReads > 1 ? { status: 'pending' } : []);
     }
     if (url.pathname === '/rest/v1/posts') {
@@ -27,14 +31,22 @@ async function submit(t, mode) {
     }
     if (url.pathname.startsWith('/storage/v1/object/') && method === 'POST') {
       if (mode === 'storage-denied') return json({ statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' }, 403);
+      storedFiles.add(decodeURIComponent(url.pathname.slice('/storage/v1/object/resumes/'.length)));
       return json({ Key: 'resumes/test.pdf' });
     }
     if (url.pathname === '/rest/v1/applications' && method === 'POST') {
       if (mode === 'duplicate') return json({ code: '23505', message: 'duplicate key value violates unique constraint' }, 409);
       if (['closed-during-upload', 'insert-denied', 'recheck-failed'].includes(mode)) return json(permissionError, 403);
+      if (mode === 'lost-response-saved' || mode === 'lost-response-unverified') {
+        application = JSON.parse(init.body);
+        return json({ message: 'Gateway timeout' }, 504);
+      }
       return new Response(null, { status: 201 });
     }
-    if (url.pathname.startsWith('/storage/v1/object/') && method === 'DELETE') return json([]);
+    if (url.pathname.startsWith('/storage/v1/object/') && method === 'DELETE') {
+      for (const key of JSON.parse(init.body).prefixes) storedFiles.delete(key);
+      return json([]);
+    }
     throw new Error(`Unexpected ${method} ${url.pathname}`);
   });
   t.after(() => ui.dispose());
@@ -51,6 +63,7 @@ async function submit(t, mode) {
     uploads: count('/storage/', 'POST'),
     inserts: count('/rest/v1/applications', 'POST'),
     removals: count('/storage/', 'DELETE'),
+    storedFiles,
     formText,
     saved: insert ? JSON.parse(insert.body) : null,
   };
@@ -125,4 +138,19 @@ test('duplicate submission recovery still displays the existing application', as
   assert.ok(!result.ui.text().includes(closedMessage));
   assert.equal(result.removals, 1);
   assert.equal(result.projectReads, 1);
+});
+
+test('when an insert saves before the response is lost, the field and uploaded resume remain linked', async t => {
+  const result = await submit(t, 'lost-response-saved');
+  assert.equal(result.removals, 0);
+  assert.ok(result.storedFiles.has(result.saved.resume_path));
+  assert.match(result.ui.text(), /Application submitted!/);
+});
+
+test('an unverifiable insert never removes its upload and explains how to check the outcome', async t => {
+  const result = await submit(t, 'lost-response-unverified');
+  assert.equal(result.removals, 0);
+  assert.ok(result.storedFiles.has(result.saved.resume_path));
+  assert.match(result.ui.text(), /Couldn't confirm your submission/);
+  assert.equal(result.ui.find(n => n.type === 'textarea').props.value, 'Test answer 0');
 });

@@ -40,13 +40,13 @@ module.exports = function mountApplicationForm(fetch) {
     }).outputText;
     const exported = {};
     vm.runInNewContext(compiled, {
-      exports: exported, Error, ArrayBuffer, Date,
+      exports: exported, Error, ArrayBuffer, Date, crypto,
       require(id) {
         if (id === 'react') return react;
         if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
         if (id === 'next/link') return { default: 'Link' };
         if (id === '@/lib/supabase') return { default: client };
-        if (id === '@/lib/applications') return load('src/lib/applications.ts');
+        if (id.startsWith('@/lib/')) return load(`src/${id.slice(2)}.ts`);
         if (id === '@/components/auth/AuthProvider') return { useAuth: () => ({ user: { id: 'volunteer-1', email: 'volunteer@example.test' } }) };
         if (id === '@/components/applications/StatusBadge') return { default: 'StatusBadge' };
         throw new Error(`Unexpected import: ${id}`);
