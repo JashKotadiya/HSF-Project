@@ -42,7 +42,10 @@ export default function Navbar() {
     router.replace("/");
   };
 
-  const links = user && role ? NAV_LINKS[role] : [];
+  const roleLinks = user && role ? NAV_LINKS[role] : [];
+  const links = user?.app_metadata?.hsf_impact_admin === true
+    ? [...roleLinks, { href: "/impact", label: "HSF Impact" }]
+    : roleLinks;
   const homeHref = user && role ? dashboardPathForRole(role) : "/";
   const currentHref = activeHref(pathname, links);
 
