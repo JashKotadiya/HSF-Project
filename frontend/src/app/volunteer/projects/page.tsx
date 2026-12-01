@@ -89,6 +89,12 @@ export default function VolunteerProjectsPage() {
     void load();
   }, [userId]);
 
+  useEffect(() => {
+    if (loading || typeof document === "undefined") return;
+    const active = applications.find(app => location.hash === `#application-${encodeURIComponent(app.id)}`);
+    if (active) document.getElementById(`application-${active.id}`)?.scrollIntoView();
+  }, [applications, loading]);
+
   const counts = {
     approved: applications.filter((a) => a.status === "approved").length,
     pending: applications.filter((a) => a.status === "pending").length,
@@ -102,7 +108,7 @@ export default function VolunteerProjectsPage() {
         actions={
           <Link
             href="/projects"
-            className="inline-flex items-center justify-center rounded-md bg-white px-5 py-2.5 text-sm font-semibold text-[#114160] transition hover:bg-[#D3E6F2]"
+            className="application-action application-action-secondary"
           >
             Browse Projects
           </Link>
@@ -142,7 +148,7 @@ export default function VolunteerProjectsPage() {
             </p>
             <Link
               href="/projects"
-              className="mt-6 rounded-md bg-[#114160] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#092130]"
+              className="application-action application-action-primary mt-6"
             >
               Browse Projects
             </Link>
@@ -181,7 +187,7 @@ function ApplicationCard({ app }: { app: MyApplication }) {
   const isOpen = project?.status === "Active";
 
   return (
-    <div className="flex flex-col rounded-xl border border-[#E2E8F0] bg-white transition hover:shadow-md">
+    <div id={`application-${app.id}`} className="flex scroll-mt-40 flex-col rounded-xl border border-[#E2E8F0] bg-white transition hover:shadow-md">
       <div className="flex-1 p-6">
         <div className="mb-2 flex items-center justify-between gap-3">
           <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B] line-clamp-1">
@@ -209,7 +215,7 @@ function ApplicationCard({ app }: { app: MyApplication }) {
               </p>
               <a
                 href={`mailto:${app.sharedContactEmail}`}
-                className="inline-flex rounded-md bg-[#114160] px-3 py-2 text-xs font-semibold text-white hover:bg-[#092130]"
+                className="application-action application-action-secondary"
               >
                 Email contact
               </a>
@@ -228,7 +234,7 @@ function ApplicationCard({ app }: { app: MyApplication }) {
         {project && isOpen && (
           <Link
             href={`/projects/${project.id}`}
-            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[#114160] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#092130] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2182BF]"
+            className="application-action application-action-secondary"
           >
             View Project
           </Link>

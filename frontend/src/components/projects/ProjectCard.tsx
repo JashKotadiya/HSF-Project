@@ -35,7 +35,7 @@ export default function ProjectCard({ project, applicationStatus, checkingApplic
           <span className="shrink-0 text-xs font-medium text-[#64748B]">{timeAgo}</span>
         </div>
 
-        <h3 className="mb-2 text-xl font-bold text-[#092130] line-clamp-2">{title}</h3>
+        <h3 className="mb-2 text-xl font-bold text-[#092130] line-clamp-2 [overflow-wrap:anywhere]">{title}</h3>
 
         {applicationStatus && (
           <div className="mb-4 flex items-center gap-2">
@@ -73,11 +73,11 @@ export default function ProjectCard({ project, applicationStatus, checkingApplic
         </div>
       </div>
 
-      <div className="flex items-center justify-between border-t border-[#E2E8F0] bg-[#F8FAFC] px-6 py-4">
-        <span className="text-xs font-medium text-[#64748B]">{location || "Remote"}</span>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] bg-[#F8FAFC] px-6 py-4">
+        <span className="text-xs font-medium text-[#64748B] [overflow-wrap:anywhere]">{location || "Remote"}</span>
         <Link
           href={applicationStatus ? "/volunteer/projects" : detailsHref ?? `/projects/${id}`}
-          className="inline-flex items-center justify-center rounded-md bg-[#114160] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#092130]"
+          className={`application-action ${applicationStatus ? "application-action-secondary" : "application-action-primary"}`}
         >
           {applicationStatus ? "View My Application" : checkingApplication || applicationError ? "View Details" : "View & Apply"}
         </Link>
