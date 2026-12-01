@@ -14,7 +14,7 @@ async function submit(t, mode) {
   const ui = mount(async (input, init = {}) => {
     const url = new URL(input);
     const method = init.method || 'GET';
-    calls.push({ path: url.pathname, method, body: init.body });
+    calls.push({ path: url.pathname, method, body: init.body, headers: new Headers(init.headers) });
     if (url.pathname === '/rest/v1/applications' && method === 'GET') {
       applicationReads++;
       if (mode === 'lost-response-unverified' && applicationReads > 1) return json({ message: 'Unavailable' }, 503);
@@ -31,6 +31,9 @@ async function submit(t, mode) {
     }
     if (url.pathname.startsWith('/storage/v1/object/') && method === 'POST') {
       if (mode === 'storage-denied') return json({ statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' }, 403);
+      if (mode === 'transient-upload' && calls.filter(call => call.path.startsWith('/storage/') && call.method === 'POST').length === 1) {
+        throw new TypeError('Load failed');
+      }
       storedFiles.add(decodeURIComponent(url.pathname.slice('/storage/v1/object/resumes/'.length)));
       return json({ Key: 'resumes/test.pdf' });
     }
@@ -51,7 +54,7 @@ async function submit(t, mode) {
   });
   t.after(() => ui.dispose());
   await ui.settle();
-  ui.fill();
+  ui.fill(mode === 'docx' ? { name: 'resume.DOCX', type: 'application/octet-stream' } : undefined);
   const formText = ui.text();
   await ui.submit();
   await ui.settle();
@@ -61,6 +64,7 @@ async function submit(t, mode) {
     ui,
     projectReads,
     uploads: count('/storage/', 'POST'),
+    uploadRequests: calls.filter(call => call.path.startsWith('/storage/') && call.method === 'POST'),
     inserts: count('/rest/v1/applications', 'POST'),
     removals: count('/storage/', 'DELETE'),
     storedFiles,
@@ -75,6 +79,20 @@ test('an Active project accepts a normal submission', async t => {
   assert.equal(result.uploads, 1);
   assert.equal(result.inserts, 1);
   assert.equal(result.removals, 0);
+});
+
+test('a DOCX with a generic browser MIME type uploads with the document MIME type', async t => {
+  const result = await submit(t, 'docx');
+  assert.equal(result.uploadRequests[0].headers.get('content-type'), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  assert.ok(result.storedFiles.has(result.saved.resume_path));
+});
+
+test('a transient Load failed error retries the upload before saving the application', async t => {
+  const result = await submit(t, 'transient-upload');
+  assert.equal(result.uploads, 2);
+  assert.notEqual(result.uploadRequests[0].path, result.uploadRequests[1].path);
+  assert.equal(result.inserts, 1);
+  assert.ok(result.storedFiles.has(result.saved.resume_path));
 });
 
 test('the application never stores the applicant\'s login email, and says it stays private', async t => {
