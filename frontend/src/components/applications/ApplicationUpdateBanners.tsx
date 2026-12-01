@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useAuth } from "@/components/auth/AuthProvider";
 import StatusBadge from "@/components/applications/StatusBadge";
 import {
+  APPLICATION_STATUS_UPDATED,
   fetchApplicationUpdates,
   isApplicationUpdate,
   mergeApplicationUpdates,
@@ -28,7 +29,7 @@ function readFeed(key: string): UpdateFeed | null {
 }
 
 function updateText(event: ApplicationUpdate) {
-  if (event.kind === "viewed" && event.status === "pending") return "The organization viewed your application.";
+  if (event.kind === "viewed") return "The organization viewed your application.";
   if (event.status === "approved") return "Your application was approved.";
   if (event.status === "rejected") return "Your application was not selected.";
   return "Your application is back under review.";
@@ -71,8 +72,12 @@ function Updates({ storageKey }: { storageKey: string }) {
         if ((feed.current?.cursor ?? null) !== requestedCursor) return;
         const changed = page.cursor !== requestedCursor || page.events.length > 0;
         if (changed || !feed.current) {
+          const previous = feed.current;
           feed.current = mergeApplicationUpdates(feed.current, page);
           try { localStorage.setItem(storageKey, JSON.stringify(feed.current)); } catch { /* In-memory fallback. */ }
+          if (previous && page.events.some(event => !previous.seen.includes(event.event_id))) {
+            window.dispatchEvent(new Event(APPLICATION_STATUS_UPDATED));
+          }
         }
         setUpdates(feed.current.pending);
       } catch {

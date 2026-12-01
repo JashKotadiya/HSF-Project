@@ -1,6 +1,8 @@
 import supabase from "@/lib/supabase";
 import type { ApplicationStatus } from "@/lib/applications";
 
+export const APPLICATION_STATUS_UPDATED = "hsf:application-status-updated";
+
 export type ApplicationUpdate = {
   event_id: string;
   application_id: string;

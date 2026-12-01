@@ -8,6 +8,7 @@ import PageHeader from "@/components/layout/PageHeader";
 import StatusBadge from "@/components/applications/StatusBadge";
 import type { Application } from "@/lib/applications";
 import type { Project } from "@/lib/projects";
+import { APPLICATION_STATUS_UPDATED } from "@/lib/applicationUpdates";
 
 type MyApplication = Pick<Application, "id" | "project_id" | "status" | "created_at"> & {
   project?: Pick<Project, "id" | "title" | "organization_name" | "location" | "status">;
@@ -29,13 +30,17 @@ export default function VolunteerProjectsPage() {
 
   useEffect(() => {
     if (!userId) return;
+    let active = true;
+    let latestRequest = 0;
     const load = async () => {
+      const request = ++latestRequest;
       const { data: apps, error: appsError } = await supabase
         .from("applications")
         .select("id, project_id, status, created_at")
         .eq("volunteer_id", userId)
         .order("created_at", { ascending: false });
 
+      if (!active || request !== latestRequest) return;
       if (appsError) {
         setError(appsError.message);
         setLoading(false);
@@ -74,6 +79,7 @@ export default function VolunteerProjectsPage() {
 
       const contacts = new Map(contactEntries);
 
+      if (!active || request !== latestRequest) return;
       setApplications(
         (apps ?? []).map((a) => ({
           ...(a as MyApplication),
@@ -81,12 +87,15 @@ export default function VolunteerProjectsPage() {
           sharedContactEmail: contacts.get(a.id) ?? null,
         }))
       );
-      if (contactErrorMessage) {
-        setError(`Couldn't load shared contact emails: ${contactErrorMessage}`);
-      }
+      setError(contactErrorMessage ? `Couldn't load shared contact emails: ${contactErrorMessage}` : null);
       setLoading(false);
     };
     void load();
+    window.addEventListener(APPLICATION_STATUS_UPDATED, load);
+    return () => {
+      active = false;
+      window.removeEventListener(APPLICATION_STATUS_UPDATED, load);
+    };
   }, [userId]);
 
   useEffect(() => {
