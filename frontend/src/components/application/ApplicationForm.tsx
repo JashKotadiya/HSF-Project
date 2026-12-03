@@ -1,6 +1,6 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
+import { ChangeEvent, FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import supabase from "@/lib/supabase";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -11,51 +11,11 @@ import {
   SETUP_HINT,
 } from "@/lib/applications";
 import StatusBadge from "@/components/applications/StatusBadge";
+import { resumeValidationError, uploadResume } from "@/lib/resumeUpload";
 
-const MAX_RESUME_MB = 10;
-
-const RESUME_CONTENT_TYPES: Record<string, string> = {
-  pdf: "application/pdf",
-  doc: "application/msword",
-  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-};
-
-const NETWORK_ERROR = /load failed|failed to fetch|networkerror|network request failed/i;
-
-/**
- * Uploads the resume as raw bytes rather than the File object: Safari reports a bare
- * "Load failed" for multipart File uploads that the server rejects or that drop mid-request.
- */
-async function uploadResume(userId: string, projectId: string, file: File) {
-  let bytes: ArrayBuffer;
-  try {
-    bytes = await file.arrayBuffer();
-  } catch {
-    throw new Error(
-      "Couldn't read that file. If it's stored in iCloud or another cloud drive, download it to your computer and choose it again."
-    );
-  }
-
-  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
-  const contentType = file.type || RESUME_CONTENT_TYPES[ext] || "application/octet-stream";
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-
-  let lastError: Error | null = null;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const path = `${userId}/${projectId}/${Date.now()}-${safeName}`;
-    const { error } = await supabase.storage.from(RESUME_BUCKET).upload(path, bytes, { contentType });
-    if (!error) return path;
-    lastError = error;
-    if (!NETWORK_ERROR.test(error.message)) break;
-  }
-
-  if (lastError && NETWORK_ERROR.test(lastError.message)) {
-    throw new Error(
-      "Couldn't upload your resume because the connection to the server dropped. Check your internet connection and try again."
-    );
-  }
-  throw lastError ?? new Error("Couldn't upload your resume.");
-}
+// These PostgreSQL error classes confirm the insert was rejected. A lost
+// connection or gateway error can happen after the database commits.
+const REJECTED_INSERT = /^(22|23|42)[A-Z0-9]{3}$/;
 
 const inputClass =
   "w-full rounded-md border border-[#CBD5E1] bg-white px-4 py-3 text-sm text-[#0F172A] outline-none transition focus:border-[#114160] focus:ring-2 focus:ring-[#D3E6F2]";
@@ -77,28 +37,29 @@ export default function ApplicationForm({
   const [resume, setResume] = useState<File | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitting = useRef(false);
   const [existingStatus, setExistingStatus] = useState<ApplicationStatus | null>(null);
   const [checkingExisting, setCheckingExisting] = useState(true);
   const [submitted, setSubmitted] = useState(false);
 
-  const fetchExistingStatus = useCallback(async () => {
+  const fetchExistingApplication = useCallback(async () => {
     if (!userId) return null;
     const { data } = await supabase
       .from("applications")
-      .select("status")
+      .select("status, resume_path")
       .eq("project_id", projectId)
       .eq("volunteer_id", userId)
       .maybeSingle();
-    return (data?.status as ApplicationStatus | undefined) ?? null;
+    return data as { status: ApplicationStatus; resume_path: string | null } | null;
   }, [projectId, userId]);
 
   useEffect(() => {
     if (!userId) return;
-    void fetchExistingStatus().then((status) => {
-      setExistingStatus(status);
+    void fetchExistingApplication().then((application) => {
+      setExistingStatus(application?.status ?? null);
       setCheckingExisting(false);
     });
-  }, [userId, fetchExistingStatus]);
+  }, [userId, fetchExistingApplication]);
 
   const handleAnswerChange = (index: number, value: string) => {
     const updated = [...answers];
@@ -118,13 +79,16 @@ export default function ApplicationForm({
       if (!answer.trim()) newErrors.push(`Please answer question ${index + 1}.`);
     });
     if (!resume) newErrors.push("Please upload your resume.");
-    else if (!/\.(pdf|docx?)$/i.test(resume.name)) newErrors.push("Your resume must be a PDF, DOC, or DOCX file.");
-    else if (resume.size > MAX_RESUME_MB * 1024 * 1024) newErrors.push(`Your resume must be smaller than ${MAX_RESUME_MB} MB.`);
+    else {
+      const resumeError = resumeValidationError(resume);
+      if (resumeError) newErrors.push(resumeError);
+    }
     return newErrors;
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submitting.current) return;
 
     const validationErrors = validateForm();
     if (validationErrors.length > 0 || !resume) {
@@ -137,6 +101,7 @@ export default function ApplicationForm({
     }
 
     setErrors([]);
+    submitting.current = true;
     setIsSubmitting(true);
 
     try {
@@ -163,10 +128,19 @@ export default function ApplicationForm({
         answers: APPLICATION_QUESTIONS.map((q, i) => ({ q, a: answers[i].trim() })),
       });
       if (insertError) {
-        // Don't leave an orphaned resume behind for an application that wasn't saved.
+        if (!REJECTED_INSERT.test(insertError.code)) {
+          const saved = await fetchExistingApplication();
+          if (saved?.resume_path === resumePath) {
+            setExistingStatus(saved.status);
+            setSubmitted(true);
+            return;
+          }
+          throw new Error("Couldn't confirm your submission. Check My Projects before submitting again. Your answers and resume selection are still here.");
+        }
+        // Only delete this upload if PostgreSQL confirmed the insert failed.
         await supabase.storage.from(RESUME_BUCKET).remove([resumePath]);
         if (insertError.code === "23505") {
-          setExistingStatus((await fetchExistingStatus()) ?? "pending");
+          setExistingStatus((await fetchExistingApplication())?.status ?? "pending");
           return;
         }
         if (insertError.code === "42501") {
@@ -196,6 +170,7 @@ export default function ApplicationForm({
           : message || "Something went wrong while submitting your application.",
       ]);
     } finally {
+      submitting.current = false;
       setIsSubmitting(false);
     }
   };
@@ -206,7 +181,7 @@ export default function ApplicationForm({
 
   if (submitted || existingStatus) {
     return (
-      <div className="rounded-xl border border-[#E2E8F0] bg-white p-8 text-center">
+      <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 text-center [overflow-wrap:anywhere] sm:p-8">
         <h2 className="text-2xl font-bold text-[#092130]">
           {submitted ? "Application submitted!" : "You've already applied"}
         </h2>
@@ -218,16 +193,16 @@ export default function ApplicationForm({
         <div className="mt-4">
           <StatusBadge status={existingStatus ?? "pending"} />
         </div>
-        <div className="mt-6 flex justify-center gap-3">
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link
             href="/volunteer/projects"
-            className="rounded-md bg-[#114160] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#092130]"
+            className="application-action application-action-primary"
           >
             Go to My Projects
           </Link>
           <Link
             href="/projects"
-            className="rounded-md border border-[#114160] bg-white px-5 py-2.5 text-sm font-semibold text-[#114160] transition hover:bg-[#D3E6F2]"
+            className="application-action application-action-secondary"
           >
             Browse more projects
           </Link>
@@ -243,7 +218,7 @@ export default function ApplicationForm({
           <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
             PROJECT SUMMARY
           </p>
-          <h2 className="mt-2 text-2xl font-bold text-[#092130]">{projectTitle}</h2>
+          <h2 className="mt-2 text-2xl font-bold text-[#092130] [overflow-wrap:anywhere]">{projectTitle}</h2>
           {projectSummary && (
             <p className="mt-2 max-w-3xl text-sm leading-6 text-[#475569] line-clamp-3">
               {projectSummary}
@@ -290,14 +265,14 @@ export default function ApplicationForm({
             <div className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-4 py-4">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="text-sm font-medium text-[#0F172A]">
+                  <p className="text-sm font-medium text-[#0F172A] [overflow-wrap:anywhere]">
                     {resume ? resume.name : "No file selected"}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">Accepted formats: PDF, DOC, DOCX</p>
                 </div>
-                <label className="inline-flex cursor-pointer items-center rounded-md border border-[#114160] bg-white px-4 py-2 text-sm font-medium text-[#114160] transition hover:bg-[#D3E6F2]">
+                <label className="application-action application-action-secondary cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#2182BF]">
                   Choose File
-                  <input type="file" accept=".pdf,.doc,.docx" onChange={handleFileChange} className="hidden" />
+                  <input type="file" accept=".pdf,.doc,.docx" onChange={handleFileChange} className="sr-only" />
                 </label>
               </div>
             </div>
@@ -306,7 +281,7 @@ export default function ApplicationForm({
       </section>
 
       {errors.length > 0 && (
-        <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3">
+        <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-3">
           <ul className="space-y-1 text-sm text-red-700">
             {errors.map((error) => (
               <li key={error}>• {error}</li>
@@ -315,11 +290,12 @@ export default function ApplicationForm({
         </div>
       )}
 
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {isSubmitting && <p role="status" className="text-sm text-[#475569]">Uploading your resume and saving your application...</p>}
         <button
           type="submit"
           disabled={isSubmitting}
-          className="rounded-md bg-[#114160] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#092130] disabled:cursor-not-allowed disabled:opacity-60"
+          className="application-action application-action-primary w-full sm:w-auto"
         >
           {isSubmitting ? "Submitting..." : "Submit Application"}
         </button>

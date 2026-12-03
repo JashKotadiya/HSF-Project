@@ -7,6 +7,7 @@ import supabase from "@/lib/supabase";
 import { useAuth } from "@/components/auth/AuthProvider";
 import PageHeader from "@/components/layout/PageHeader";
 import ProjectDetail from "@/components/projects/ProjectDetail";
+import ProjectOutcomeFeedback from "@/components/projects/ProjectOutcomeFeedback";
 import type { Project } from "@/lib/projects";
 
 const STATUS_STYLES: Record<string, string> = {
@@ -25,13 +26,15 @@ export default function NonprofitProjectPreview() {
   const params = useParams();
   const postId = params.id as string;
   const { user } = useAuth();
-  const userId = user?.id;
+  return user ? <ProjectPreview key={`${user.id}:${postId}`} postId={postId} userId={user.id} /> : null;
+}
 
+function ProjectPreview({ postId, userId }: { postId: string; userId: string }) {
   const [loading, setLoading] = useState(true);
   const [project, setProject] = useState<Project | null>(null);
 
   useEffect(() => {
-    if (!userId) return;
+    let active = true;
     const fetchProject = async () => {
       const { data } = await supabase
         .from("posts")
@@ -40,11 +43,14 @@ export default function NonprofitProjectPreview() {
         .eq("user_id", userId)
         .maybeSingle();
 
-      setProject(data as Project | null);
-      setLoading(false);
+      if (active) {
+        setProject(data as Project | null);
+        setLoading(false);
+      }
     };
 
     void fetchProject();
+    return () => { active = false; };
   }, [postId, userId]);
 
   if (loading) {
@@ -85,6 +91,11 @@ export default function NonprofitProjectPreview() {
           </Link>
         }
       />
+      {project.status.toLowerCase() === "closed" && (
+        <div className="mx-auto max-w-7xl px-6 pt-8">
+          <ProjectOutcomeFeedback projectId={String(project.id)} />
+        </div>
+      )}
       <ProjectDetail
         project={project}
         action={

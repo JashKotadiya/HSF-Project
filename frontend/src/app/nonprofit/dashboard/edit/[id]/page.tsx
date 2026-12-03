@@ -379,7 +379,7 @@ export default function EditPost() {
             <button
               type="submit"
               disabled={saving || !title}
-              className="rounded-md bg-[#114160] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#092130] disabled:cursor-not-allowed disabled:opacity-60"
+              className="application-action application-action-primary"
             >
               {saving ? "Saving..." : "Save Project"}
             </button>
