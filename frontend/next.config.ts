@@ -1,6 +1,19 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // The message push service worker must never be served stale.
+  async headers() {
+    return [
+      {
+        source: "/message-push-sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+        ],
+      },
+    ];
+  },
+  
   // Volunteer pages were consolidated into /projects; keep old links working.
   async redirects() {
     return [

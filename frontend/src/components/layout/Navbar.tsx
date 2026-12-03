@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import supabase from "@/lib/supabase";
 import { AppRole, dashboardPathForRole } from "@/lib/roles";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { releasePushBeforeSignOut } from "@/lib/pushNotifications";
 
 /** Each role only sees its own area: volunteers find and track projects, nonprofits manage theirs. */
 const NAV_LINKS: Record<AppRole, { href: string; label: string }[]> = {
@@ -38,6 +39,8 @@ export default function Navbar() {
   const { loading, user, role } = useAuth();
 
   const handleSignOut = async () => {
+    // Revoke this device's message notifications while the session can still do it.
+    await releasePushBeforeSignOut();
     await supabase.auth.signOut();
     router.replace("/");
   };
