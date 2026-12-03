@@ -22,6 +22,7 @@ export const metadata = {
 import Navbar from "@/components/layout/Navbar";
 import AuthProvider from "@/components/auth/AuthProvider";
 import MessagingDock from "@/components/messaging/MessagingDock";
+import PushAccountSync from "@/components/notifications/PushAccountSync";
 import ApplicationUpdateBanners from "@/components/applications/ApplicationUpdateBanners";
 
 export default function RootLayout({
@@ -33,6 +34,7 @@ export default function RootLayout({
     <html lang="en" className={`${openSans.variable} ${workSans.variable}`}>
       <body className="bg-[#F8FAFC] text-[#0F172A] antialiased">
         <AuthProvider>
+          <PushAccountSync />
           <Navbar />
           <ApplicationUpdateBanners />
           {children}

@@ -6,6 +6,7 @@ import supabase from "@/lib/supabase";
 import { dashboardPathForRole } from "@/lib/roles";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { signInWithRole } from "@/lib/signInWithRole";
+import { safeReturnPath } from "@/lib/returnPath";
 
 type Tab = "volunteer" | "organization";
 type Mode = "login" | "signup";
@@ -28,10 +29,16 @@ export default function AuthPortal() {
   });
   const [message, setMessage] = useState<string | null>(null);
 
-  // Signed-in users (including right after login/signup) go straight to their area.
+  // Where to go after sign-in, e.g. the conversation a notification pointed to.
+  const [returnPath] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    return safeReturnPath(new URLSearchParams(window.location.search).get("next"));
+  });
+
+  // Signed-in users (including right after login/signup) go back where they were headed, or to their area.
   useEffect(() => {
-    if (user && role) router.replace(dashboardPathForRole(role));
-  }, [user, role, router]);
+    if (user && role) router.replace(returnPath ?? dashboardPathForRole(role));
+  }, [user, role, router, returnPath]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
