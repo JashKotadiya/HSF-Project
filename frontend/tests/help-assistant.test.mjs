@@ -26,15 +26,17 @@ const providerJson = (reply, status = 200) =>
   });
 const goodReply = (overrides = {}) => ({ supported: true, answer: 'Open Browse Projects and use the filters.', topics: ['browse'], ...overrides });
 
-// A stand-in for help_assistant_take that behaves like the real counter.
+// A stand-in for help_assistant_take_pair: the user and site counters move together, or neither does.
 function counters() {
   const counts = {};
   return {
     counts,
-    take: ({ p_scope, p_limit }) => {
-      if (!(p_limit >= 1) || (counts[p_scope] ?? 0) >= p_limit) return false;
-      counts[p_scope] = (counts[p_scope] ?? 0) + 1;
-      return true;
+    takePair: ({ p_user_scope, p_user_limit, p_global_scope, p_global_limit }) => {
+      if (!(p_user_limit >= 1) || (counts[p_user_scope] ?? 0) >= p_user_limit) return 'user_limit';
+      if (!(p_global_limit >= 1) || (counts[p_global_scope] ?? 0) >= p_global_limit) return 'global_limit';
+      counts[p_user_scope] = (counts[p_user_scope] ?? 0) + 1;
+      counts[p_global_scope] = (counts[p_global_scope] ?? 0) + 1;
+      return 'ok';
     },
   };
 }
@@ -44,7 +46,7 @@ function setup({ env = {}, provider = () => providerJson(goodReply()), backend: 
   const backend = createBackend({
     sessions,
     externals: { [GEMINI_HOST]: provider },
-    rpc: { help_assistant_take: usage.take },
+    rpc: { help_assistant_take_pair: usage.takePair },
     ...backendOptions,
   });
   const handler = loadFunction('help-assistant', { env: { ...baseEnv, ...env }, fetch: backend.fetch });
@@ -161,7 +163,7 @@ test('simultaneous questions cannot go past the limit', async () => {
 });
 
 test('a failure of the usage counter blocks the question instead of letting it through', async () => {
-  const { backend, handler } = setup({ backend: { rpcFailures: ['help_assistant_take'] } });
+  const { backend, handler } = setup({ backend: { rpcFailures: ['help_assistant_take_pair'] } });
   const response = await ask(handler, QUESTION);
   assert.equal(response.status, 503);
   assert.equal(backend.external.length, 0);
@@ -171,7 +173,8 @@ test('usage is counted per day and per person without storing the question', asy
   const { backend, handler } = setup();
   await ask(handler, 'a very private-sounding question about my resume');
   const today = new Date().toISOString().slice(0, 10);
-  assert.deepEqual(backend.rpcCalls.map(call => call.args.p_scope).sort(), [`global:${today}`, `user:${USER_ID}:${today}`]);
+  assert.equal(backend.rpcCalls.length, 1, 'both counters are taken in one call');
+  assert.deepEqual([backend.rpcCalls[0].args.p_user_scope, backend.rpcCalls[0].args.p_global_scope], [`user:${USER_ID}:${today}`, `global:${today}`]);
   assert.ok(!JSON.stringify(backend.rpcCalls).includes('resume'));
   assert.equal(backend.writes.length, 0, 'nothing else is written');
 });
@@ -334,6 +337,54 @@ test('a provider that never answers is given up on', async () => {
   assert.equal(response.status, 503);
 });
 
+// The deadline covers the whole exchange: the headers AND the body (issue #116).
+const slowBody = ms => ({ signal }) => {
+  const encoded = new TextEncoder().encode(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(goodReply()) }] } }] }));
+  const body = new ReadableStream({
+    start(controller) {
+      const timer = setTimeout(() => { controller.enqueue(encoded); controller.close(); }, ms);
+      signal.addEventListener('abort', () => { clearTimeout(timer); controller.error(new DOMException('aborted', 'AbortError')); });
+    },
+  });
+  return new Response(body, { status: 200, headers: { 'Content-Type': 'application/json' } });
+};
+
+test('a provider that answers with headers at once but sends the body too slowly is given up on', async () => {
+  const { handler } = setup({ env: { HELP_PROVIDER_TIMEOUT_MS: '20' }, provider: slowBody(500) });
+  const started = Date.now();
+  const response = await ask(handler, QUESTION);
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "The help assistant isn't available right now. Please try again later.", code: 'unavailable' });
+  assert.ok(Date.now() - started < 400, 'the person is not kept waiting for the slow body');
+});
+
+test('the deadline also holds when the provider body ignores the abort signal', async () => {
+  const provider = () => ({
+    ok: true, status: 200,
+    json: () => new Promise(resolve => setTimeout(() => resolve({ candidates: [{ content: { parts: [{ text: JSON.stringify(goodReply()) }] } }] }), 300)),
+  });
+  const { handler } = setup({ env: { HELP_PROVIDER_TIMEOUT_MS: '20' }, provider });
+  const started = Date.now();
+  const response = await ask(handler, QUESTION);
+  assert.equal(response.status, 503);
+  assert.ok(Date.now() - started < 250, 'it does not wait for the body to finish');
+});
+
+test('a body that arrives before the deadline still gives the normal answer', async () => {
+  const { handler } = setup({ env: { HELP_PROVIDER_TIMEOUT_MS: '400' }, provider: slowBody(30) });
+  const response = await ask(handler, QUESTION);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).supported, true);
+});
+
+test('a provider body that fails halfway gives the same generic reply', async () => {
+  const provider = () => new Response(new ReadableStream({ start(controller) { controller.error(new Error('connection reset')); } }), { status: 200 });
+  const { handler } = setup({ provider });
+  const response = await ask(handler, QUESTION);
+  assert.equal(response.status, 503);
+  assert.ok(!(await response.text()).includes('connection reset'));
+});
+
 test('a missing provider key reports "not available" without counting usage or contacting anyone', async () => {
   const { backend, handler } = setup({ env: { GEMINI_API_KEY: undefined } });
   const response = await ask(handler, QUESTION);
@@ -348,7 +399,7 @@ test('the function only ever talks to the sign-in check, the usage counter, and 
   const paths = backend.requests.map(request => `${request.url.hostname}${request.url.pathname}`);
   assert.deepEqual([...new Set(paths)].sort(), [
     'database.example.test/auth/v1/user',
-    'database.example.test/rest/v1/rpc/help_assistant_take',
+    'database.example.test/rest/v1/rpc/help_assistant_take_pair',
     `${GEMINI_HOST}/v1beta/models/gemini-3.5-flash-lite:generateContent`,
   ].sort());
   assert.equal(backend.writes.length, 0);
