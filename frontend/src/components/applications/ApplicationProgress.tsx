@@ -120,7 +120,7 @@ export default function ApplicationProgress({
               </Link>
             ) : (
               <span className="text-[#64748B]">
-                {project ? "The project is closed, so its page is no longer available." : "This project was removed."}
+                {project ? "The project is closed, so its page is no longer available." : "Project details are unavailable."}
               </span>
             )}
             {conversation === "exists" ? (

@@ -17,7 +17,7 @@ function setup(t, options = {}) {
     fetch: request => {
       const path = request.url.pathname;
       if (path.endsWith('/applications')) return options.applicationsResponse?.(request) ?? json(state.applications);
-      if (path.endsWith('/posts')) return json(projects);
+      if (path.endsWith('/posts')) return options.projectsResponse?.() ?? json(projects);
       if (path.endsWith('/rpc/get_application_contact_email')) return json([]);
       if (path.endsWith('/rpc/list_my_application_milestones')) return options.milestonesResponse?.(request) ?? (state.milestones ? json(state.milestones) : missingRpc());
       if (path.endsWith('/rpc/list_conversations')) return json(state.conversations);
@@ -73,7 +73,7 @@ test('old approved records explain missing review and decision dates instead of 
   const steps = timelineSteps(ui);
   assert.equal(steps.length, 3);
   assert.ok(steps[1].startsWith('Reviewed by the organization') && steps[1].includes("first viewed it wasn't recorded"));
-  assert.ok(steps[2].startsWith('Approved') && steps[2].includes("decision date wasn't recorded"));
+  assert.ok(steps[2].startsWith('Approved') && steps[2].includes("decision date isn't available"));
   assert.equal(ui.all(node => node.type === 'time', timeline(ui)).length, 1, 'only the submission has a real date');
 });
 
@@ -115,14 +115,35 @@ test('an approval that was reversed is not presented as approved', async t => {
   assert.ok(timelineSteps(ui).at(-1).startsWith('Next: Decision not made yet'));
 });
 
-test('a decision that failed to save never appears, even if the history is out of date', async t => {
-  // History says approved, but the saved status is still pending: the saved status wins.
+test('separate reads that disagree do not show an approval or invent a reversal', async t => {
   const milestones = [{ event_id: 'e3', application_id: 'app-1', kind: 'decision', status: 'approved', occurred_at: '2026-11-03T10:00:00Z' }];
   const ui = setup(t, { milestones }); await ui.settle();
   await expand(ui);
-  assert.ok(timelineSteps(ui).some(item => item.startsWith('Moved back to review')));
-  assert.ok(!cardText(ui).includes('Approved on'));
+  assert.doesNotMatch(cardText(ui), /Approved|Moved back to review|Back under review/);
   assert.deepEqual(stages(ui).at(-1), 'Decision pending : not decided yet');
+  ui.state.applications = [app({ status: 'approved' })];
+  ui.focus(); await ui.settle();
+  assert.match(cardText(ui), /Approved on/);
+});
+
+test('a failed project lookup leaves progress visible and can be retried', async t => {
+  let fail = true;
+  const ui = setup(t, {
+    applications: [app({ status: 'approved' })],
+    projectsResponse: () => fail ? json({ message: 'Unavailable' }, 500) : undefined,
+  });
+  await ui.settle();
+  await expand(ui);
+  const alert = ui.find(node => node.props?.role === 'alert');
+  assert.match(ui.text(alert), /Couldn't load project details/);
+  assert.match(cardText(ui), /Project details unavailable/);
+  assert.doesNotMatch(cardText(ui), /removed/i);
+  assert.deepEqual(stages(ui).at(-1), 'Approved : approved');
+  fail = false;
+  ui.click('Try again'); await ui.settle();
+  assert.match(cardText(ui), /Community website/);
+  assert.ok(!ui.find(node => node.props?.role === 'alert'));
+  assert.deepEqual(links(ui, timeline(ui)), ['/projects/project-1']);
 });
 
 test('returning to the page refreshes saved progress, and a failed refresh keeps the last saved state', async t => {

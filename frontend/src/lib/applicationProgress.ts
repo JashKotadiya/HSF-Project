@@ -113,7 +113,7 @@ function decision(id: string, status: ApplicationStatus, at: string | null) {
   return step(id, copy.type, copy.label, copy.detail, at,
     status === "pending"
       ? "The date it moved back to review wasn't recorded."
-      : "The decision date wasn't recorded. Decisions saved before decision history was added don't have a date.");
+      : "The decision date isn't available.");
 }
 
 const isDecision = (item: TimelineStep) => item.type === "approved" || item.type === "rejected" || item.type === "reopened";
@@ -125,6 +125,9 @@ function laterThan(a: string | null, b: string | null) {
 /** Recorded steps for one application, ordered, reconciled with its saved status. */
 function recordedSteps(app: ProgressApplication, events: MilestoneEvent[]): TimelineStep[] {
   const steps: TimelineStep[] = [];
+  // The application and its history are read separately and may reflect different updates.
+  const lastDecision = events.findLast(event => event.kind === "decision");
+  const useDecisionHistory = lastDecision?.status === app.status;
   let sawView = false;
   for (const event of events) {
     if (event.kind === "submitted") {
@@ -133,7 +136,7 @@ function recordedSteps(app: ProgressApplication, events: MilestoneEvent[]): Time
       // Only the first view is a milestone; repeated views are not progress.
       if (!sawView) steps.push(viewed(event.event_id, event.occurred_at));
       sawView = true;
-    } else {
+    } else if (useDecisionHistory) {
       steps.push(decision(event.event_id, event.status, event.occurred_at));
     }
   }
@@ -145,11 +148,9 @@ function recordedSteps(app: ProgressApplication, events: MilestoneEvent[]): Time
     steps.splice(before === -1 ? steps.length : before, 0, viewed(`${app.id}:viewed`, savedView));
   }
 
-  // The saved status is the source of truth. If the history is missing the
-  // change that produced it (older records), add it without inventing a date.
-  const decisions = steps.filter(isDecision);
-  const lastStatus = decisions.length ? STATUSES.find(status => DECISION_COPY[status].type === decisions.at(-1)!.type)! : "pending";
-  if (lastStatus !== app.status) steps.push(decision(`${app.id}:status:${app.status}`, app.status, null));
+  if (!useDecisionHistory && app.status !== "pending") {
+    steps.push(decision(`${app.id}:status:${app.status}`, app.status, null));
+  }
 
   // A decision implies a review even when no view was recorded.
   if (!steps.some(item => item.type === "viewed")) {

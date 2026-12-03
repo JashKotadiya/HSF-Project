@@ -25,6 +25,7 @@ type Loaded = {
   /** Saved milestones from #96, or null while that history isn't available. */
   milestones: MilestoneEvent[] | null;
   historyFailed: boolean;
+  projectDetailsFailed: boolean;
   /** Application IDs that already have a conversation, or null if unknown. */
   conversationIds: string[] | null;
   contactError: string | null;
@@ -65,10 +66,10 @@ export default function VolunteerProjectsPage() {
 
         const rows = (apps ?? []) as MyApplication[];
         const projectIds = [...new Set(rows.map((a) => a.project_id))];
-        const [{ data: projects }, contactEntries, history, conversations] = await Promise.all([
+        const [{ data: projects, error: projectsError }, contactEntries, history, conversations] = await Promise.all([
           projectIds.length
             ? supabase.from("posts").select("id, title, organization_name, location, status").in("id", projectIds)
-            : Promise.resolve({ data: [] as NonNullable<MyApplication["project"]>[] }),
+            : Promise.resolve({ data: [] as NonNullable<MyApplication["project"]>[], error: null }),
           Promise.all(
             rows.map(async (app) => {
               const { data, error: contactError } = await supabase.rpc("get_application_contact_email", {
@@ -103,6 +104,7 @@ export default function VolunteerProjectsPage() {
           })),
           milestones: history.milestones,
           historyFailed: history.failed,
+          projectDetailsFailed: Boolean(projectsError),
           conversationIds: conversations,
           contactError,
         });
@@ -201,6 +203,14 @@ export default function VolunteerProjectsPage() {
             <button type="button" onClick={retry} className="application-action application-action-secondary">Try again</button>
           </div>
         )}
+        {view?.projectDetailsFailed && (
+          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+            <p className="min-w-0 flex-1 basis-60">
+              Couldn&apos;t load project details. You can still see your application progress.
+            </p>
+            <button type="button" onClick={retry} className="application-action application-action-secondary">Try again</button>
+          </div>
+        )}
 
         {failed && !view ? (
           <div role="alert" className="flex flex-col items-center justify-center rounded-xl border border-dashed border-amber-300 bg-white px-6 py-16 text-center">
@@ -289,7 +299,7 @@ function ApplicationCard({
           <StatusBadge status={app.status} />
         </div>
         <h3 className="mb-2 text-xl font-bold text-[#092130] line-clamp-2">
-          {project?.title || "Project no longer available"}
+          {project?.title || "Project details unavailable"}
         </h3>
         <p className="text-xs text-[#64748B]">
           Applied {new Date(app.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
@@ -331,7 +341,7 @@ function ApplicationCard({
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] bg-[#F8FAFC] px-6 py-4">
         <span className="text-xs font-medium text-[#64748B]">
-          {project ? (isOpen ? "Open project" : "Project closed") : "Removed"}
+          {project && (isOpen ? "Open project" : "Project closed")}
         </span>
         {project && isOpen && (
           <Link

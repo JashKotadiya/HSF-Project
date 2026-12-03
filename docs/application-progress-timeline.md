@@ -26,7 +26,7 @@ Progress is built only from persisted data. Decisions are never shown optimistic
 1. `applications.created_at`, `viewed_at` and `status` for the signed-in volunteer. These are always available.
 2. Saved milestones from the #96 RPC below, when it is installed. They add decision timestamps and the history of reversals.
 
-The saved `status` is always the source of truth for the current outcome. If the milestone history doesn't end in that status (for example, older records), the timeline adds the current outcome without a date.
+The saved `status` is the source of truth for the current outcome. When the history and application reads disagree, the timeline omits decision history and uses the current outcome without a date. A move back to review appears only when the history has a recorded reversal.
 
 The page reloads this data when it opens, when the window regains focus, when the tab becomes visible again, when the status banner reports a saved update (`hsf:application-status-updated`), and on **Try again**. Results are tagged with the signed-in account, so switching accounts never shows another volunteer's applications. If a refresh fails, the last successfully loaded progress stays on screen with a retry notice.
 
