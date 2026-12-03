@@ -47,10 +47,14 @@ function Shape({ kind }: { kind: StageState | TimelineStepType }) {
   );
 }
 
+/** "missing": the project read succeeded without it. "failed": the read itself failed. */
+export type ProjectState = "loaded" | "missing" | "failed";
+
 export default function ApplicationProgress({
   applicationId,
   progress,
   project,
+  projectState = project ? "loaded" : "missing",
   conversation,
   expanded,
   onToggle,
@@ -58,6 +62,7 @@ export default function ApplicationProgress({
   applicationId: string;
   progress: Progress;
   project?: { id: string; title?: string | null; status?: string | null } | null;
+  projectState?: ProjectState;
   conversation: ConversationState;
   expanded: boolean;
   onToggle: () => void;
@@ -120,7 +125,11 @@ export default function ApplicationProgress({
               </Link>
             ) : (
               <span className="text-[#64748B]">
-                {project ? "The project is closed, so its page is no longer available." : "Project details are unavailable."}
+                {project
+                  ? "The project is closed, so its page is no longer available."
+                  : projectState === "failed"
+                    ? "Couldn't load project details. Try again to see the project link."
+                    : "This project is no longer available."}
               </span>
             )}
             {conversation === "exists" ? (
