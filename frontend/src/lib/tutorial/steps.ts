@@ -1,0 +1,157 @@
+import type { AppRole } from "@/lib/roles";
+
+/**
+ * Guided tour content (issue #99).
+ *
+ * DRAFT TEXT: this wording has not been through the approval step described in #98.
+ * It is kept in this one file on purpose, so approved text can replace it without
+ * touching any tour code. Write it plainly, with no emojis and no em dashes.
+ *
+ * Change TOUR_VERSION when the tour changes enough that people who already finished
+ * or skipped it should be offered it again. Saved progress is scoped to the account
+ * and to this version.
+ */
+export const TOUR_VERSION = 1;
+
+export type TourStep = {
+  id: string;
+  title: string;
+  body: string;
+  /** Page the step belongs to. The tour goes there when this step is reached. */
+  path?: string;
+  /** CSS selector of the real control to point at. A step without one is shown centered. */
+  target?: string;
+  /** Page name and link, shown next to the step in the text version of the guide. */
+  where?: { label: string; href: string };
+};
+
+const WELCOME_BODY =
+  "This short tour shows the main things you can do here. It never applies, messages or changes anything for you. You can skip it now and replay it any time from Help.";
+
+const HELP_STEP: TourStep = {
+  id: "help",
+  title: "Help is always here",
+  body: "Open Help to replay this tour or read the same guide as plain text.",
+  target: "[data-tour-launcher]",
+};
+
+const VOLUNTEER_STEPS: TourStep[] = [
+  {
+    id: "volunteer-welcome",
+    title: "Welcome to Human Service Forum",
+    body: WELCOME_BODY,
+  },
+  {
+    id: "volunteer-profile",
+    title: "Build your profile",
+    body: "Add your skills here, and choose the cause areas you care about further down the page. Choose Save profile to keep your changes.",
+    path: "/volunteer/profile",
+    target: "#skills",
+    where: { label: "My Profile", href: "/volunteer/profile" },
+  },
+  {
+    id: "volunteer-contact",
+    title: "Contact sharing is optional",
+    body: "You can add a contact email and choose whether to share it. Sharing is off by default. Your login email stays private and is only used to send you notifications.",
+    path: "/volunteer/profile",
+    target: "#volunteer-contact-email",
+    where: { label: "My Profile", href: "/volunteer/profile" },
+  },
+  {
+    id: "volunteer-browse",
+    title: "Find a project",
+    body: "Search by title, organization or skill, then narrow the results by cause area and skills needed. Turn on Use my interests to filter by the interests saved on your profile.",
+    path: "/projects",
+    target: "#search",
+    where: { label: "Browse Projects", href: "/projects" },
+  },
+  {
+    id: "volunteer-apply",
+    title: "Open a project and apply",
+    body: "Open a project to read its details, then choose Apply. You enter your name, answer a few questions and upload your resume (PDF, DOC or DOCX). Nothing is sent until you submit the form yourself.",
+    path: "/projects",
+    target: 'a[href^="/projects/"]',
+    where: { label: "Browse Projects", href: "/projects" },
+  },
+  {
+    id: "volunteer-track",
+    title: "Track your applications",
+    body: "A new application is under review. When an organization approves it, the project moves to Current projects and you receive an email.",
+    path: "/volunteer/projects",
+    target: 'nav a[href="/volunteer/projects"]',
+    where: { label: "My Projects", href: "/volunteer/projects" },
+  },
+  {
+    id: "volunteer-messages",
+    title: "Message the organization",
+    body: "Use Messages to talk with an organization about an application. Conversations for rejected applications are read-only.",
+    target: 'nav a[href="/messages"]',
+    where: { label: "Messages", href: "/messages" },
+  },
+  HELP_STEP,
+];
+
+const ORGANIZATION_STEPS: TourStep[] = [
+  {
+    id: "organization-welcome",
+    title: "Welcome to Human Service Forum",
+    body: WELCOME_BODY,
+  },
+  {
+    id: "organization-settings",
+    title: "Describe your organization",
+    body: "Add your organization's name, mission and description. Volunteers see this information. Choose Save Changes to keep it.",
+    path: "/nonprofit/settings",
+    target: "#organization-name",
+    where: { label: "Settings", href: "/nonprofit/settings" },
+  },
+  {
+    id: "organization-contact",
+    title: "Contact sharing is optional",
+    body: "You can add a contact email and choose whether to share it with volunteers. Sharing is off by default. Your login email stays private and is only used to send you notifications.",
+    path: "/nonprofit/settings",
+    target: "#contact-email",
+    where: { label: "Settings", href: "/nonprofit/settings" },
+  },
+  {
+    id: "organization-projects",
+    title: "Create a project",
+    body: "Create a project and publish it so it becomes Active. Only Active projects accept applications. Drafts stay private until you publish them.",
+    path: "/nonprofit/dashboard",
+    target: 'a[href="/nonprofit/dashboard/edit/new"]',
+    where: { label: "My Projects", href: "/nonprofit/dashboard" },
+  },
+  {
+    id: "organization-applicants",
+    title: "Review applicants",
+    body: "This page lists everyone who applied to your projects. You can filter by project or search by name. A new application stays pending until you decide.",
+    path: "/nonprofit/dashboard/applicants",
+    target: 'nav a[href="/nonprofit/dashboard/applicants"]',
+    where: { label: "Applicants", href: "/nonprofit/dashboard/applicants" },
+  },
+  {
+    id: "organization-decision",
+    title: "Approve or reject",
+    body: "Select an applicant in this list to read their answers, then choose Approve or Reject. You are asked to confirm before an approval is saved. The tour never makes a decision for you.",
+    path: "/nonprofit/dashboard/applicants",
+    target: "main aside ul li button",
+    where: { label: "Applicants", href: "/nonprofit/dashboard/applicants" },
+  },
+  {
+    id: "organization-messages",
+    title: "Message a volunteer",
+    body: "Use Messages to talk with a volunteer about an application. You can also use Email applicant on the Applicants page.",
+    target: 'nav a[href="/messages"]',
+    where: { label: "Messages", href: "/messages" },
+  },
+  HELP_STEP,
+];
+
+export function stepsForRole(role: AppRole): TourStep[] {
+  return role === "nonprofit" ? ORGANIZATION_STEPS : VOLUNTEER_STEPS;
+}
+
+export const ROLE_LABELS: Record<AppRole, string> = {
+  volunteer: "For volunteers",
+  nonprofit: "For organizations",
+};

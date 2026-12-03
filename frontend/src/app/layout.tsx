@@ -22,6 +22,7 @@ export const metadata = {
 import Navbar from "@/components/layout/Navbar";
 import AuthProvider from "@/components/auth/AuthProvider";
 import MessagingDock from "@/components/messaging/MessagingDock";
+import TutorialHost from "@/components/tutorial/TutorialHost";
 
 export default function RootLayout({
   children,
@@ -35,6 +36,7 @@ export default function RootLayout({
           <Navbar />
           {children}
           <MessagingDock />
+          <TutorialHost />
         </AuthProvider>
       </body>
     </html>
