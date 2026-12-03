@@ -27,6 +27,9 @@ export default function ApplicantsPage() {
   );
 }
 
+const VIEW_ERROR =
+  "Couldn't record that you viewed this application, so the volunteer may not be notified. Click the applicant again to retry.";
+
 function ApplicantsDashboard() {
   const searchParams = useSearchParams();
   const { user } = useAuth();
@@ -47,7 +50,8 @@ function ApplicantsDashboard() {
   const [retryCount, setRetryCount] = useState(0);
   const updatingRef = useRef<string | null>(null);
 
-  const viewedIds = useRef(new Set<string>());
+  const viewedIds = useRef(new Set<string>()); // views saved successfully
+  const viewingIds = useRef(new Set<string>()); // saves currently in progress
 
   useEffect(() => {
     if (!userId) return;
@@ -131,17 +135,25 @@ function ApplicantsDashboard() {
   );
   const selected = applications.find((a) => a.id === selectedId) ?? null;
 
-  // Records the first time an organization opens a pending application.
-  // The send-status-email function emails the volunteer when viewed_at is first set.
   const markViewed = async (app: Application) => {
-    if (app.status !== "pending" || viewedIds.current.has(app.id)) return;
-    viewedIds.current.add(app.id);
-    const { error: viewError } = await supabase
-      .from("applications")
-      .update({ viewed_at: new Date().toISOString() })
-      .eq("id", app.id)
-      .is("viewed_at", null);
-    if (viewError) console.error("Couldn't record view:", viewError.message);
+    if (app.status !== "pending") return;
+    if (viewedIds.current.has(app.id) || viewingIds.current.has(app.id)) return;
+    viewingIds.current.add(app.id);
+    try {
+      const { error: viewError } = await supabase
+        .from("applications")
+        .update({ viewed_at: new Date().toISOString() })
+        .eq("id", app.id)
+        .is("viewed_at", null);
+      if (viewError) throw viewError;
+      viewedIds.current.add(app.id);
+      setActionError((prev) => (prev === VIEW_ERROR ? null : prev));
+    } catch (err) {
+      console.error("Couldn't record view:", err);
+      setActionError(VIEW_ERROR);
+    } finally {
+      viewingIds.current.delete(app.id);
+    }
   };
 
   const updateStatus = async (app: Application, status: ApplicationStatus) => {
@@ -317,7 +329,7 @@ function ApplicantsDashboard() {
               </ul>
             </aside>
 
-            <section className="min-h-[28rem] flex-1 rounded-xl border border-[#E2E8F0] bg-white p-8">
+            <section className="min-h-[28rem] min-w-0 flex-1 rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-8">
               {!selected ? (
                 <div className="flex h-full min-h-[24rem] flex-col items-center justify-center text-center">
                   <h3 className="text-lg font-semibold text-[#092130]">Select an applicant</h3>
@@ -328,11 +340,11 @@ function ApplicantsDashboard() {
               ) : (
                 <div className="space-y-8">
                   <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div className="flex items-center gap-4">
-                      <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#D3E6F2] text-xl font-bold text-[#114160]">
+                    <div className="flex min-w-0 items-start gap-4">
+                      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#D3E6F2] text-xl font-bold text-[#114160]">
                         {(selected.applicant_name || "V").charAt(0).toUpperCase()}
                       </div>
-                      <div>
+                      <div className="min-w-0 [overflow-wrap:anywhere]">
                         <h2 className="text-2xl font-bold text-[#092130]">
                           {selected.applicant_name || "Volunteer"}
                         </h2>
@@ -351,7 +363,7 @@ function ApplicantsDashboard() {
                               </p>
                               <a
                                 href={`mailto:${sharedContacts[selected.id]}`}
-                                className="inline-flex rounded-md bg-[#114160] px-3 py-2 text-sm font-semibold text-white hover:bg-[#092130]"
+                                className="application-action application-action-secondary"
                               >
                                 Email contact
                               </a>
@@ -379,7 +391,7 @@ function ApplicantsDashboard() {
                         {selected.answers.map((answer, i) => (
                           <div key={i} className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
                             <p className="mb-2 text-sm font-semibold text-[#092130]">{answer.q}</p>
-                            <p className="whitespace-pre-line text-sm leading-6 text-[#475569]">{answer.a}</p>
+                            <p className="whitespace-pre-line text-sm leading-6 text-[#475569] [overflow-wrap:anywhere]">{answer.a}</p>
                           </div>
                         ))}
                       </div>
@@ -398,12 +410,12 @@ function ApplicantsDashboard() {
                     <p role="status" className="text-sm text-[#475569]">Saving decision...</p>
                   )}
 
-                  <div aria-label="Application decision and resume actions" className="grid grid-cols-1 gap-3 border-t border-[#E2E8F0] pt-6 sm:grid-cols-2 xl:grid-cols-3">
+                  <div role="group" aria-label="Application decision and resume actions" className="grid grid-cols-1 gap-3 border-t border-[#E2E8F0] pt-6 sm:grid-cols-2 xl:grid-cols-3">
                     <button
                       type="button"
                       disabled={updatingId !== null || selected.status === "approved"}
                       onClick={() => updateStatus(selected, "approved")}
-                      className="min-h-11 rounded-lg bg-[#114160] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#092130] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2182BF] disabled:cursor-not-allowed disabled:opacity-50"
+                      className="application-action application-action-primary"
                     >
                       Approve
                     </button>
@@ -411,7 +423,7 @@ function ApplicantsDashboard() {
                       type="button"
                       disabled={updatingId !== null || selected.status === "rejected"}
                       onClick={() => updateStatus(selected, "rejected")}
-                      className="min-h-11 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="application-action application-action-danger"
                     >
                       Reject
                     </button>
@@ -419,9 +431,9 @@ function ApplicantsDashboard() {
                       type="button"
                       disabled={!selected.resume_path}
                       onClick={() => downloadResume(selected)}
-                      className="message-action min-h-11"
+                      className="application-action application-action-secondary"
                     >
-                      Download Resume
+                      {selected.resume_path ? "Download Resume" : "Resume unavailable"}
                     </button>
                   </div>
 

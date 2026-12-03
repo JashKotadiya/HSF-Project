@@ -38,7 +38,7 @@ export default function ApplyAction({ projectId }: { projectId: string }) {
           <span className="text-sm font-semibold text-[#092130]">Your application</span>
           <StatusBadge status={status} />
         </div>
-        <Link href="/volunteer/projects" className="block text-sm font-semibold text-[#114160] hover:underline">
+        <Link href="/volunteer/projects" className="application-action application-action-secondary">
           View in My Projects →
         </Link>
       </div>
@@ -48,7 +48,7 @@ export default function ApplyAction({ projectId }: { projectId: string }) {
   return (
     <Link
       href={`/projects/${projectId}/apply`}
-      className="block w-full rounded-md bg-[#114160] px-4 py-3 text-center text-sm font-semibold text-white transition hover:bg-[#092130]"
+      className="application-action application-action-primary w-full"
     >
       Apply now
     </Link>

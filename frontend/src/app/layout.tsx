@@ -23,6 +23,7 @@ import Navbar from "@/components/layout/Navbar";
 import AuthProvider from "@/components/auth/AuthProvider";
 import MessagingDock from "@/components/messaging/MessagingDock";
 import PushAccountSync from "@/components/notifications/PushAccountSync";
+import ApplicationUpdateBanners from "@/components/applications/ApplicationUpdateBanners";
 
 export default function RootLayout({
   children,
@@ -35,6 +36,7 @@ export default function RootLayout({
         <AuthProvider>
           <PushAccountSync />
           <Navbar />
+          <ApplicationUpdateBanners />
           {children}
           <MessagingDock />
         </AuthProvider>

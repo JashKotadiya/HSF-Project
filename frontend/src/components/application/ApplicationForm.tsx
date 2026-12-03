@@ -1,6 +1,6 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
+import { ChangeEvent, FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import supabase from "@/lib/supabase";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -37,6 +37,7 @@ export default function ApplicationForm({
   const [resume, setResume] = useState<File | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitting = useRef(false);
   const [existingStatus, setExistingStatus] = useState<ApplicationStatus | null>(null);
   const [checkingExisting, setCheckingExisting] = useState(true);
   const [submitted, setSubmitted] = useState(false);
@@ -87,6 +88,7 @@ export default function ApplicationForm({
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submitting.current) return;
 
     const validationErrors = validateForm();
     if (validationErrors.length > 0 || !resume) {
@@ -99,6 +101,7 @@ export default function ApplicationForm({
     }
 
     setErrors([]);
+    submitting.current = true;
     setIsSubmitting(true);
 
     try {
@@ -167,6 +170,7 @@ export default function ApplicationForm({
           : message || "Something went wrong while submitting your application.",
       ]);
     } finally {
+      submitting.current = false;
       setIsSubmitting(false);
     }
   };
@@ -177,7 +181,7 @@ export default function ApplicationForm({
 
   if (submitted || existingStatus) {
     return (
-      <div className="rounded-xl border border-[#E2E8F0] bg-white p-8 text-center">
+      <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 text-center [overflow-wrap:anywhere] sm:p-8">
         <h2 className="text-2xl font-bold text-[#092130]">
           {submitted ? "Application submitted!" : "You've already applied"}
         </h2>
@@ -189,16 +193,16 @@ export default function ApplicationForm({
         <div className="mt-4">
           <StatusBadge status={existingStatus ?? "pending"} />
         </div>
-        <div className="mt-6 flex justify-center gap-3">
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link
             href="/volunteer/projects"
-            className="rounded-md bg-[#114160] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#092130]"
+            className="application-action application-action-primary"
           >
             Go to My Projects
           </Link>
           <Link
             href="/projects"
-            className="rounded-md border border-[#114160] bg-white px-5 py-2.5 text-sm font-semibold text-[#114160] transition hover:bg-[#D3E6F2]"
+            className="application-action application-action-secondary"
           >
             Browse more projects
           </Link>
@@ -214,7 +218,7 @@ export default function ApplicationForm({
           <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
             PROJECT SUMMARY
           </p>
-          <h2 className="mt-2 text-2xl font-bold text-[#092130]">{projectTitle}</h2>
+          <h2 className="mt-2 text-2xl font-bold text-[#092130] [overflow-wrap:anywhere]">{projectTitle}</h2>
           {projectSummary && (
             <p className="mt-2 max-w-3xl text-sm leading-6 text-[#475569] line-clamp-3">
               {projectSummary}
@@ -261,14 +265,14 @@ export default function ApplicationForm({
             <div className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-4 py-4">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="text-sm font-medium text-[#0F172A]">
+                  <p className="text-sm font-medium text-[#0F172A] [overflow-wrap:anywhere]">
                     {resume ? resume.name : "No file selected"}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">Accepted formats: PDF, DOC, DOCX</p>
                 </div>
-                <label className="inline-flex cursor-pointer items-center rounded-md border border-[#114160] bg-white px-4 py-2 text-sm font-medium text-[#114160] transition hover:bg-[#D3E6F2]">
+                <label className="application-action application-action-secondary cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#2182BF]">
                   Choose File
-                  <input type="file" accept=".pdf,.doc,.docx" onChange={handleFileChange} className="hidden" />
+                  <input type="file" accept=".pdf,.doc,.docx" onChange={handleFileChange} className="sr-only" />
                 </label>
               </div>
             </div>
@@ -277,7 +281,7 @@ export default function ApplicationForm({
       </section>
 
       {errors.length > 0 && (
-        <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3">
+        <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-3">
           <ul className="space-y-1 text-sm text-red-700">
             {errors.map((error) => (
               <li key={error}>• {error}</li>
@@ -286,11 +290,12 @@ export default function ApplicationForm({
         </div>
       )}
 
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {isSubmitting && <p role="status" className="text-sm text-[#475569]">Uploading your resume and saving your application...</p>}
         <button
           type="submit"
           disabled={isSubmitting}
-          className="rounded-md bg-[#114160] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#092130] disabled:cursor-not-allowed disabled:opacity-60"
+          className="application-action application-action-primary w-full sm:w-auto"
         >
           {isSubmitting ? "Submitting..." : "Submit Application"}
         </button>

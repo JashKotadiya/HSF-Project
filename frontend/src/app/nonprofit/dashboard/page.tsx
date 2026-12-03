@@ -361,7 +361,7 @@ function PostCard({
         </p>
       </div>
 
-      <div className="flex items-center justify-between rounded-b-xl border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-b-xl border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3">
         <span className="text-xs font-medium text-[#64748B]">
           {applicants.total} {applicants.total === 1 ? "applicant" : "applicants"}
           {applicants.pending > 0 && (
@@ -370,12 +370,19 @@ function PostCard({
             </span>
           )}
         </span>
-        <Link
-          href={`/nonprofit/dashboard/applicants?project=${post.id}`}
-          className="text-sm font-semibold text-[#114160] hover:underline"
-        >
-          View applicants →
-        </Link>
+        <div className="flex flex-wrap items-center gap-x-4">
+          {post.status === "Closed" && (
+            <Link href={`/nonprofit/dashboard/post/${post.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-[#114160] underline">
+              Report outcome
+            </Link>
+          )}
+          <Link
+            href={`/nonprofit/dashboard/applicants?project=${post.id}`}
+            className="inline-flex min-h-11 items-center text-sm font-semibold text-[#114160] hover:underline"
+          >
+            View applicants →
+          </Link>
+        </div>
       </div>
     </div>
   );
