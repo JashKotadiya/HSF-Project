@@ -15,6 +15,11 @@ module.exports = function mountApplicationForm(fetch) {
     global: { fetch },
   });
   const react = {
+    useRef(initial) {
+      const slot = index++;
+      if (!(slot in hooks)) hooks[slot] = { current: initial };
+      return hooks[slot];
+    },
     useState(initial) {
       const slot = index++;
       if (!(slot in hooks)) hooks[slot] = typeof initial === 'function' ? initial() : initial;

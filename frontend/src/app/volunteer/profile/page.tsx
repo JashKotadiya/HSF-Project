@@ -527,7 +527,7 @@ export default function VolunteerProfilePage() {
           <button
             type="submit"
             disabled={saving || loadedUserId !== userId}
-            className="rounded-md bg-[#114160] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#092130] disabled:cursor-not-allowed disabled:opacity-60"
+            className="application-action application-action-primary"
           >
             {saving ? "Saving..." : "Save profile"}
           </button>
