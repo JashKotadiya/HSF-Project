@@ -197,16 +197,16 @@ class ProviderError extends Error {}
 
 type Reply = { supported: boolean; answer: string; topics: string[] };
 
-async function askGemini(question: string): Promise<Reply> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
+// Sends the question and reads the provider's reply text. It does not set any deadline
+// itself: askGemini below applies one to the whole exchange, headers and body together.
+async function readProviderText(question: string, signal: AbortSignal): Promise<unknown> {
   let res: Response;
   try {
     res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`,
       {
         method: "POST",
-        signal: controller.signal,
+        signal,
         headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY! },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
@@ -222,18 +222,39 @@ async function askGemini(question: string): Promise<Reply> {
     );
   } catch {
     throw new ProviderError("provider unreachable or timed out");
-  } finally {
-    clearTimeout(timer);
   }
   // The question is never logged, and the status alone is enough to diagnose limits.
   if (!res.ok) throw new ProviderError(`provider returned ${res.status}`);
 
-  let text: unknown;
   try {
     const body = await res.json();
-    text = body?.candidates?.[0]?.content?.parts?.[0]?.text;
+    return body?.candidates?.[0]?.content?.parts?.[0]?.text;
   } catch {
     throw new ProviderError("provider sent an unreadable response");
+  }
+}
+
+async function askGemini(question: string): Promise<Reply> {
+  // One deadline for the whole exchange. It stays active until the body has been read, and it
+  // also cuts the wait short on its own, so a slow body cannot keep the person waiting.
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new ProviderError("provider timed out"));
+    }, PROVIDER_TIMEOUT_MS);
+  });
+  const attempt = readProviderText(question, controller.signal);
+  // Whichever side loses the race must not turn into an unhandled rejection.
+  attempt.catch(() => {});
+  deadline.catch(() => {});
+
+  let text: unknown;
+  try {
+    text = await Promise.race([attempt, deadline]);
+  } finally {
+    clearTimeout(timer);
   }
   if (typeof text !== "string") return { supported: false, answer: "", topics: [] };
 
