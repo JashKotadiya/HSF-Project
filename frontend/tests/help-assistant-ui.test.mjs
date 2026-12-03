@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { mount, json, deferred } from './helpers/components.mjs';
 
 const FUNCTION_PATH = '/functions/v1/help-assistant';
@@ -47,11 +48,18 @@ test('direct messaging stays separate and reachable, for each kind of account', 
   const forVolunteer = await setup(t);
   assert.ok(forVolunteer.text().includes('Need to reach a person?'));
   assert.ok(forVolunteer.text().includes('separate from your conversations'));
-  assert.ok(links(forVolunteer).some(link => link.href === '/volunteer/projects'));
+  assert.ok(forVolunteer.text().includes('open Messages and choose New message'));
+  assert.ok(links(forVolunteer).some(link => link.href === '/messages'));
 
   const forOrganization = await setup(t, { auth: nonprofit });
   assert.ok(forOrganization.text().includes('Need to reach a person?'));
-  assert.ok(links(forOrganization).some(link => link.href === '/nonprofit/dashboard/applicants'));
+  assert.ok(forOrganization.text().includes('open Messages and choose New message'));
+  assert.ok(links(forOrganization).some(link => link.href === '/messages'));
+
+  // The old advice pointed at pages that no longer have message links.
+  for (const ui of [forVolunteer, forOrganization]) {
+    assert.ok(!/open the Applicants page|open My Projects/.test(ui.text()));
+  }
 });
 
 test('signed-out visitors are asked to sign in and cannot ask anything', async t => {
@@ -215,4 +223,58 @@ test('the page that hosts the assistant renders it', async t => {
   await ui.settle();
   assert.ok(ui.text().includes('AI help'));
   assert.ok(questionField(ui));
+});
+
+// ---- The bundled guide matches the real screens (issue #117) --------------------------------
+
+const read = relative => fs.readFileSync(new URL(relative, import.meta.url), 'utf8');
+function bundledTopics() {
+  const source = read('../../supabase/functions/help-assistant/index.ts');
+  const topics = [...source.matchAll(/\{\s*id: "([^"]+)",\s*title: "([^"]+)",\s*path: ("[^"]*"|null),\s*text:\s*"((?:[^"\\]|\\.)*)",?\s*\}/g)]
+    .map(match => ({ id: match[1], title: match[2], path: JSON.parse(match[3]), text: match[4] }));
+  return Object.fromEntries(topics.map(topic => [topic.id, topic]));
+}
+
+test('every page the guide links to exists in the app', () => {
+  const topics = Object.values(bundledTopics());
+  assert.ok(topics.length >= 12);
+  for (const topic of topics.filter(topic => topic.path && topic.path !== '/')) {
+    assert.ok(fs.existsSync(new URL(`../src/app${topic.path}/page.tsx`, import.meta.url)), `${topic.id} links to ${topic.path}, which has no page`);
+  }
+});
+
+test('the guide names the separate Save profile and Save interests controls', () => {
+  const { 'volunteer-profile': profile } = bundledTopics();
+  assert.match(profile.text, /Save profile/);
+  assert.match(profile.text, /Save interests/);
+  assert.match(profile.text, /Interests panel/);
+  assert.match(read('../src/components/profile/InterestPreferences.tsx'), /Save interests/);
+  assert.match(read('../src/app/volunteer/profile/page.tsx'), /Save profile/);
+});
+
+test('the guide does not claim applicants can be searched by email', () => {
+  const { applicants } = bundledTopics();
+  assert.match(applicants.text, /applicant name or project title/);
+  assert.match(applicants.text, /does not look up email addresses/);
+  assert.ok(!/search[^.]{0,40}by email|search[^.]{0,40}email address(es)? to find/i.test(applicants.text));
+  assert.match(read('../src/app/nonprofit/dashboard/applicants/page.tsx'), /Search by name or project/);
+});
+
+test('the guide explains Messages and New message for both roles, and points people there', () => {
+  const topics = bundledTopics();
+  const { messages } = topics;
+  assert.equal(messages.path, '/messages');
+  for (const phrase of ['New message', 'Inbox', 'volunteers pick the organization', 'organizations pick the applicant', 'read only', 'pending or approved']) {
+    assert.ok(messages.text.includes(phrase), `the Messages topic should mention "${phrase}"`);
+  }
+  const workspace = read('../src/components/messaging/MessagingWorkspace.tsx');
+  assert.match(workspace, /New message/);
+  assert.match(workspace, /Inbox/);
+  assert.match(read('../src/components/messaging/ConversationView.tsx'), /read only/);
+  assert.match(read('../src/components/layout/Navbar.tsx'), /"\/messages"/);
+  assert.match(topics.applicants.text, /use Messages/);
+  // Nothing in the guide sends people looking for message links on pages that no longer have them.
+  for (const topic of Object.values(topics)) {
+    assert.ok(!/(open|go to) (the )?(Applicants|My Projects)[^.]*\bmessage/i.test(topic.text), `${topic.id} points at the wrong page for messaging`);
+  }
 });

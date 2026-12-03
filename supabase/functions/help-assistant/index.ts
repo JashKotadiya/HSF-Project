@@ -74,7 +74,7 @@ const TOPICS: Topic[] = [
     title: "Volunteer profile and interests",
     path: "/volunteer/profile",
     text:
-      "Under My Profile volunteers add technical skills (separated by commas), a short description of their experience and interests, and choose cause-area interests. Choose Save profile to keep changes; the page shows 'Unsaved changes' until you do. Skills and interests are separate: interests are causes you care about, skills are what you can do.",
+      "Under My Profile volunteers add technical skills (separated by commas) and a short description of their experience. Choose Save profile to keep those changes; the page shows 'Unsaved changes' until you do. Cause-area interests are in a separate Interests panel on the same page: tick your interests, then choose Save interests (it shows 'Unsaved interest selections' until you do). Interests are saved separately from the rest of the profile, so each has its own save button. Skills are what you can do; interests are causes you care about.",
   },
   {
     id: "contact-sharing-volunteer",
@@ -102,7 +102,14 @@ const TOPICS: Topic[] = [
     title: "Review applicants",
     path: "/nonprofit/dashboard/applicants",
     text:
-      "Organizations review applicants under Applicants. Filter by project or search by applicant name or project title, select an applicant to see their answers, then choose Approve or Reject. Approving asks you to confirm first. You can also use 'Email applicant' to send a message; replies reach you only if you shared a contact email.",
+      "Organizations review applicants under Applicants. Filter by project or search by applicant name or project title; the search does not look up email addresses. Select an applicant to see their answers, then choose Approve or Reject. Approving asks you to confirm first. To talk with an applicant inside HSF, use Messages. 'Email applicant' on this page sends an email instead; replies reach you only if you shared a contact email.",
+  },
+  {
+    id: "messages",
+    title: "Messages and New message",
+    path: "/messages",
+    text:
+      "Volunteers and organizations talk about an application in Messages. Choose Messages in the top bar, or the Messages button at the bottom right of any page, which also has an Open full inbox link. Your Inbox lists your conversations: open one to read it and send a message. To start a new conversation, choose New message, then pick an application: volunteers pick the organization and project, organizations pick the applicant. Applications that are pending or approved can be messaged, so you can talk before approval. A conversation for a rejected application stays visible but is read only. Messages stay inside HSF; email is separate.",
   },
   {
     id: "org-settings",
