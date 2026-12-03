@@ -178,13 +178,13 @@ export default function HelpAssistant() {
         <p className="mt-2 text-sm text-[#475569]">
           This assistant is separate from your conversations with volunteers and organizations, and it can&apos;t see them.
           {role === "nonprofit"
-            ? " To contact an applicant, open the Applicants page."
-            : " To follow up on an application, open My Projects."}
+            ? " To message an applicant, open Messages and choose New message."
+            : " To message an organization about an application, open Messages and choose New message."}
         </p>
         <div className="mt-4">
           <LinkList
             title=""
-            links={[role === "nonprofit" ? QUICK_LINKS.nonprofit[1] : QUICK_LINKS.volunteer[1]]}
+            links={[{ label: "Messages", path: "/messages" }]}
           />
         </div>
       </section>
