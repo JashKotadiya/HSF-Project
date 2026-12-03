@@ -137,6 +137,128 @@ test('a new question replaces the previous answer', async t => {
   assert.ok(!ui.text().includes('First answer.'));
 });
 
+// ---- The question and answer belong to the signed-in account (issue #115) --------------------
+
+const otherVolunteer = { user: { id: 'volunteer-2' }, role: 'volunteer', loading: false };
+const answerText = ui => ui.text();
+
+test('a different account does not see the previous account\'s question or answer', async t => {
+  const ui = await setup(t, { respond: () => answer('Private answer for the first account.') });
+  await ask(ui, 'My first question?');
+  assert.ok(answerText(ui).includes('Private answer for the first account.'));
+
+  ui.setAuth(otherVolunteer);
+  await ui.settle();
+  assert.ok(!answerText(ui).includes('Private answer for the first account.'));
+  assert.equal(questionField(ui).props.value, '', 'the question box is empty');
+  assert.equal(ui.button('Ask').props.disabled, true, 'nothing carried over to ask again');
+});
+
+test('signing out clears the question and answer, and they do not come back after signing in again', async t => {
+  const ui = await setup(t, { respond: () => answer('An answer that must not survive.') });
+  await ask(ui, 'A question that must not survive?');
+
+  ui.setAuth(signedOut);
+  await ui.settle();
+  assert.ok(!answerText(ui).includes('An answer that must not survive.'));
+  assert.equal(questionField(ui), undefined);
+
+  ui.setAuth(volunteer);
+  await ui.settle();
+  assert.equal(questionField(ui).props.value, '');
+  assert.ok(!answerText(ui).includes('An answer that must not survive.'));
+});
+
+test('the same account keeps its question and answer when its session is only refreshed', async t => {
+  const ui = await setup(t, { respond: () => answer('Still here.') });
+  await ask(ui, 'Do I stay?');
+  ui.setAuth({ user: { id: 'volunteer-1', refreshed: true }, role: 'volunteer', loading: false });
+  await ui.settle();
+  assert.equal(questionField(ui).props.value, 'Do I stay?');
+  assert.ok(answerText(ui).includes('Still here.'));
+});
+
+test('a reply that arrives after the account changed is ignored, and the new account can ask at once', async t => {
+  const slow = deferred();
+  let call = 0;
+  const ui = await setup(t, { respond: () => (call++ === 0 ? slow.promise : answer('Answer for the second account.')) });
+  await type(ui, 'First account question?');
+  const first = ui.button('Ask').props.onClick();
+  await ui.settle();
+  assert.ok(ui.button('Thinking…'));
+
+  ui.setAuth(otherVolunteer);
+  await ui.settle();
+  assert.equal(ui.button('Thinking…'), undefined, 'the new account does not inherit the waiting state');
+  await ask(ui, 'Second account question?');
+  assert.ok(answerText(ui).includes('Answer for the second account.'));
+
+  slow.resolve(answer('LATE answer for the first account.'));
+  await first;
+  await ui.settle();
+  assert.ok(!answerText(ui).includes('LATE answer'), 'the late reply is not shown to the second account');
+  assert.ok(answerText(ui).includes('Answer for the second account.'), 'and it does not replace the second account\'s own answer');
+  assert.equal(helpRequests(ui).length, 2);
+});
+
+test('a reply that arrives after signing out is ignored', async t => {
+  const slow = deferred();
+  const ui = await setup(t, { respond: () => slow.promise });
+  await type(ui, 'Question asked just before signing out?');
+  const pending = ui.button('Ask').props.onClick();
+  await ui.settle();
+
+  ui.setAuth(signedOut);
+  await ui.settle();
+  slow.resolve(answer('LATE answer after sign-out.'));
+  await pending;
+  await ui.settle();
+  assert.ok(!answerText(ui).includes('LATE answer'));
+
+  ui.setAuth(volunteer);
+  await ui.settle();
+  assert.ok(!answerText(ui).includes('LATE answer'), 'not even once the same person signs in again');
+  assert.equal(ui.button('Thinking…'), undefined);
+  assert.equal(questionField(ui).props.value, '');
+});
+
+test('a failed request that finishes after the account changed shows no error to the new account', async t => {
+  const slow = deferred();
+  const ui = await setup(t, { respond: () => slow.promise });
+  await type(ui, 'Will fail?');
+  const pending = ui.button('Ask').props.onClick();
+  await ui.settle();
+  ui.setAuth(otherVolunteer);
+  await ui.settle();
+  slow.resolve(json({ error: 'The help assistant isn\'t available right now.' }, 503));
+  await pending;
+  await ui.settle();
+  assert.ok(!answerText(ui).includes("isn't available"));
+});
+
+test('going back to the first account while its old request is still pending starts clean and allows a new question', async t => {
+  const slow = deferred();
+  let call = 0;
+  const ui = await setup(t, { respond: () => (call++ === 0 ? slow.promise : answer('Fresh answer.')) });
+  await type(ui, 'Old question?');
+  const old = ui.button('Ask').props.onClick();
+  await ui.settle();
+
+  ui.setAuth(otherVolunteer);
+  await ui.settle();
+  ui.setAuth(volunteer);
+  await ui.settle();
+  assert.equal(questionField(ui).props.value, '');
+  await ask(ui, 'New question?');
+  assert.ok(answerText(ui).includes('Fresh answer.'));
+
+  slow.resolve(answer('OLD late answer.'));
+  await old;
+  await ui.settle();
+  assert.ok(!answerText(ui).includes('OLD late answer.'));
+  assert.ok(answerText(ui).includes('Fresh answer.'));
+});
+
 test('the answer is shown as plain text, never as markup', async t => {
   const ui = await setup(t, { respond: () => answer('Click <b>here</b> <img src=x onerror=alert(1)>') });
   await ask(ui, 'Anything?');
