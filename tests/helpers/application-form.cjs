@@ -45,13 +45,13 @@ module.exports = function mountApplicationForm(fetch) {
     }).outputText;
     const exported = {};
     vm.runInNewContext(compiled, {
-      exports: exported, Error, ArrayBuffer, Date,
+      exports: exported, Error, ArrayBuffer, Date, crypto,
       require(id) {
         if (id === 'react') return react;
         if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
         if (id === 'next/link') return { default: 'Link' };
         if (id === '@/lib/supabase') return { default: client };
-        if (id === '@/lib/applications') return load('src/lib/applications.ts');
+        if (id.startsWith('@/lib/')) return load(`src/${id.slice(2)}.ts`);
         if (id === '@/components/auth/AuthProvider') return { useAuth: () => ({ user: { id: 'volunteer-1', email: 'volunteer@example.test' } }) };
         if (id === '@/components/applications/StatusBadge') return { default: 'StatusBadge' };
         throw new Error(`Unexpected import: ${id}`);
@@ -86,7 +86,7 @@ module.exports = function mountApplicationForm(fetch) {
     if (Array.isArray(node)) return node.map(text).join(' ');
     return text(node.props?.children);
   }
-  function fill() {
+  function fill(file = { name: 'resume.pdf', type: 'application/pdf' }) {
     find(n => n.type === 'input' && n.props.placeholder === 'Jane Doe').props.onChange({ target: { value: 'Review Volunteer' } });
     render();
     for (let question = 0; question < 3; question++) {
@@ -95,7 +95,7 @@ module.exports = function mountApplicationForm(fetch) {
       render();
     }
     find(n => n.type === 'input' && n.props.type === 'file').props.onChange({ target: { files: [{
-      name: 'resume.pdf', size: 4, type: 'application/pdf', arrayBuffer: async () => new ArrayBuffer(4),
+      ...file, size: 4, arrayBuffer: async () => new ArrayBuffer(4),
     }] } });
     render();
   }

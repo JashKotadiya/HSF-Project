@@ -11,51 +11,11 @@ import {
   SETUP_HINT,
 } from "@/lib/applications";
 import StatusBadge from "@/components/applications/StatusBadge";
+import { resumeValidationError, uploadResume } from "@/lib/resumeUpload";
 
-const MAX_RESUME_MB = 10;
-
-const RESUME_CONTENT_TYPES: Record<string, string> = {
-  pdf: "application/pdf",
-  doc: "application/msword",
-  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-};
-
-const NETWORK_ERROR = /load failed|failed to fetch|networkerror|network request failed/i;
-
-/**
- * Uploads the resume as raw bytes rather than the File object: Safari reports a bare
- * "Load failed" for multipart File uploads that the server rejects or that drop mid-request.
- */
-async function uploadResume(userId: string, projectId: string, file: File) {
-  let bytes: ArrayBuffer;
-  try {
-    bytes = await file.arrayBuffer();
-  } catch {
-    throw new Error(
-      "Couldn't read that file. If it's stored in iCloud or another cloud drive, download it to your computer and choose it again."
-    );
-  }
-
-  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
-  const contentType = file.type || RESUME_CONTENT_TYPES[ext] || "application/octet-stream";
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-
-  let lastError: Error | null = null;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const path = `${userId}/${projectId}/${Date.now()}-${safeName}`;
-    const { error } = await supabase.storage.from(RESUME_BUCKET).upload(path, bytes, { contentType });
-    if (!error) return path;
-    lastError = error;
-    if (!NETWORK_ERROR.test(error.message)) break;
-  }
-
-  if (lastError && NETWORK_ERROR.test(lastError.message)) {
-    throw new Error(
-      "Couldn't upload your resume because the connection to the server dropped. Check your internet connection and try again."
-    );
-  }
-  throw lastError ?? new Error("Couldn't upload your resume.");
-}
+// These PostgreSQL error classes confirm the insert was rejected. A lost
+// connection or gateway error can happen after the database commits.
+const REJECTED_INSERT = /^(22|23|42)[A-Z0-9]{3}$/;
 
 const inputClass =
   "w-full rounded-md border border-[#CBD5E1] bg-white px-4 py-3 text-sm text-[#0F172A] outline-none transition focus:border-[#114160] focus:ring-2 focus:ring-[#D3E6F2]";
@@ -82,24 +42,24 @@ export default function ApplicationForm({
   const [checkingExisting, setCheckingExisting] = useState(true);
   const [submitted, setSubmitted] = useState(false);
 
-  const fetchExistingStatus = useCallback(async () => {
+  const fetchExistingApplication = useCallback(async () => {
     if (!userId) return null;
     const { data } = await supabase
       .from("applications")
-      .select("status")
+      .select("status, resume_path")
       .eq("project_id", projectId)
       .eq("volunteer_id", userId)
       .maybeSingle();
-    return (data?.status as ApplicationStatus | undefined) ?? null;
+    return data as { status: ApplicationStatus; resume_path: string | null } | null;
   }, [projectId, userId]);
 
   useEffect(() => {
     if (!userId) return;
-    void fetchExistingStatus().then((status) => {
-      setExistingStatus(status);
+    void fetchExistingApplication().then((application) => {
+      setExistingStatus(application?.status ?? null);
       setCheckingExisting(false);
     });
-  }, [userId, fetchExistingStatus]);
+  }, [userId, fetchExistingApplication]);
 
   const handleAnswerChange = (index: number, value: string) => {
     const updated = [...answers];
@@ -119,8 +79,10 @@ export default function ApplicationForm({
       if (!answer.trim()) newErrors.push(`Please answer question ${index + 1}.`);
     });
     if (!resume) newErrors.push("Please upload your resume.");
-    else if (!/\.(pdf|docx?)$/i.test(resume.name)) newErrors.push("Your resume must be a PDF, DOC, or DOCX file.");
-    else if (resume.size > MAX_RESUME_MB * 1024 * 1024) newErrors.push(`Your resume must be smaller than ${MAX_RESUME_MB} MB.`);
+    else {
+      const resumeError = resumeValidationError(resume);
+      if (resumeError) newErrors.push(resumeError);
+    }
     return newErrors;
   };
 
@@ -166,10 +128,19 @@ export default function ApplicationForm({
         answers: APPLICATION_QUESTIONS.map((q, i) => ({ q, a: answers[i].trim() })),
       });
       if (insertError) {
-        // Don't leave an orphaned resume behind for an application that wasn't saved.
+        if (!REJECTED_INSERT.test(insertError.code)) {
+          const saved = await fetchExistingApplication();
+          if (saved?.resume_path === resumePath) {
+            setExistingStatus(saved.status);
+            setSubmitted(true);
+            return;
+          }
+          throw new Error("Couldn't confirm your submission. Check My Projects before submitting again. Your answers and resume selection are still here.");
+        }
+        // Only delete this upload if PostgreSQL confirmed the insert failed.
         await supabase.storage.from(RESUME_BUCKET).remove([resumePath]);
         if (insertError.code === "23505") {
-          setExistingStatus((await fetchExistingStatus()) ?? "pending");
+          setExistingStatus((await fetchExistingApplication())?.status ?? "pending");
           return;
         }
         if (insertError.code === "42501") {

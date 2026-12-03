@@ -6,9 +6,8 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import supabase from "@/lib/supabase";
 import { RESUME_BUCKET } from "@/lib/applications";
 import InterestPreferences from "@/components/profile/InterestPreferences";
+import { resumeValidationError, uploadResume } from "@/lib/resumeUpload";
 
-const MAX_RESUME_MB = 10;
-const RESUME_EXTENSIONS = /\.(pdf|docx?)$/i;
 const CONTACT_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const inputClass =
@@ -260,14 +259,9 @@ export default function VolunteerProfilePage() {
     const shareContactEmailToSave =
       contactEmailToSave !== "" && profile.share_contact_email;
 
-    if (
-      resume &&
-      (!RESUME_EXTENSIONS.test(resume.name) ||
-        resume.size > MAX_RESUME_MB * 1024 * 1024)
-    ) {
-      setError(
-        `Your resume must be a PDF, DOC, or DOCX file smaller than ${MAX_RESUME_MB} MB.`
-      );
+    const resumeError = resume ? resumeValidationError(resume) : null;
+    if (resumeError) {
+      setError(resumeError);
       return;
     }
 
@@ -289,17 +283,7 @@ export default function VolunteerProfilePage() {
     };
 
     try {
-      if (resume) {
-        const bytes = await resume.arrayBuffer();
-        const safeName = resume.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-        resumePath = `${userId}/profile/${Date.now()}-${safeName}`;
-        const { error: uploadError } = await supabase.storage
-          .from(RESUME_BUCKET)
-          .upload(resumePath, bytes, {
-            contentType: resume.type || "application/octet-stream",
-          });
-        if (uploadError) throw uploadError;
-      }
+      if (resume) resumePath = await uploadResume(userId, "profile", resume);
 
       // Request the actual saved row: a successful update can affect ZERO rows.
       const { data: updatedRows, error: updateError } = await supabase
