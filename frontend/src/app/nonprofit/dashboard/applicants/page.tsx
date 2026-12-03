@@ -27,6 +27,9 @@ export default function ApplicantsPage() {
   );
 }
 
+const VIEW_ERROR =
+  "Couldn't record that you viewed this application, so the volunteer may not be notified. Click the applicant again to retry.";
+
 function ApplicantsDashboard() {
   const searchParams = useSearchParams();
   const { user } = useAuth();
@@ -47,7 +50,8 @@ function ApplicantsDashboard() {
   const [retryCount, setRetryCount] = useState(0);
   const updatingRef = useRef<string | null>(null);
 
-  const viewedIds = useRef(new Set<string>());
+  const viewedIds = useRef(new Set<string>()); // views saved successfully
+  const viewingIds = useRef(new Set<string>()); // saves currently in progress
 
   useEffect(() => {
     if (!userId) return;
@@ -131,17 +135,25 @@ function ApplicantsDashboard() {
   );
   const selected = applications.find((a) => a.id === selectedId) ?? null;
 
-  // Records the first time an organization opens a pending application.
-  // The send-status-email function emails the volunteer when viewed_at is first set.
   const markViewed = async (app: Application) => {
-    if (app.status !== "pending" || viewedIds.current.has(app.id)) return;
-    viewedIds.current.add(app.id);
-    const { error: viewError } = await supabase
-      .from("applications")
-      .update({ viewed_at: new Date().toISOString() })
-      .eq("id", app.id)
-      .is("viewed_at", null);
-    if (viewError) console.error("Couldn't record view:", viewError.message);
+    if (app.status !== "pending") return;
+    if (viewedIds.current.has(app.id) || viewingIds.current.has(app.id)) return;
+    viewingIds.current.add(app.id);
+    try {
+      const { error: viewError } = await supabase
+        .from("applications")
+        .update({ viewed_at: new Date().toISOString() })
+        .eq("id", app.id)
+        .is("viewed_at", null);
+      if (viewError) throw viewError;
+      viewedIds.current.add(app.id);
+      setActionError((prev) => (prev === VIEW_ERROR ? null : prev));
+    } catch (err) {
+      console.error("Couldn't record view:", err);
+      setActionError(VIEW_ERROR);
+    } finally {
+      viewingIds.current.delete(app.id);
+    }
   };
 
   const updateStatus = async (app: Application, status: ApplicationStatus) => {
