@@ -7,6 +7,8 @@ import supabase from "@/lib/supabase";
 export const PUSH_WORKER_PATH = "/message-push-sw.js";
 const OWNER_KEY = "hsf-message-push-owner";
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_MESSAGE_PUSH_VAPID_PUBLIC_KEY ?? "";
+const STORAGE_ERROR = "Allow site storage in your browser to turn on notifications on this device.";
+let cleanupVersion = 0;
 
 export type PushState =
   | "unsupported" // no service worker / Push API (e.g. iPhone Safari outside a Home Screen app)
@@ -19,13 +21,17 @@ export type PushState =
 
 export class PushError extends Error {}
 
-export function getPushSupport(): PushState | "supported" {
+function getBrowserPushSupport() {
   if (!window.isSecureContext) return "insecure";
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
     return "unsupported";
   }
-  if (!VAPID_PUBLIC_KEY) return "unconfigured";
   return "supported";
+}
+
+export function getPushSupport(): PushState | "supported" {
+  const support = getBrowserPushSupport();
+  return support === "supported" && !VAPID_PUBLIC_KEY ? "unconfigured" : support;
 }
 
 export function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
@@ -51,8 +57,9 @@ function writeOwner(owner: Owner | null) {
   try {
     if (owner) localStorage.setItem(OWNER_KEY, JSON.stringify(owner));
     else localStorage.removeItem(OWNER_KEY);
+    return true;
   } catch {
-    // Storage can be unavailable (private mode); the server check still keeps state honest.
+    return false;
   }
 }
 
@@ -109,8 +116,15 @@ function registrationError(error: { code?: string; message?: string }) {
 export async function enablePush(userId: string): Promise<PushState> {
   const support = getPushSupport();
   if (support !== "supported") return support;
+  try {
+    localStorage.setItem(OWNER_KEY, localStorage.getItem(OWNER_KEY) ?? "null");
+  } catch {
+    throw new PushError(STORAGE_ERROR);
+  }
 
+  const version = cleanupVersion;
   const permission = await Notification.requestPermission();
+  if (version !== cleanupVersion) return "off";
   if (permission === "denied") return "blocked";
   if (permission !== "granted") return "off"; // prompt dismissed
 
@@ -125,12 +139,13 @@ export async function enablePush(userId: string): Promise<PushState> {
   let subscription = await registration.pushManager.getSubscription();
   const owner = readOwner();
   // A subscription left by another account, or made with an old key, is never reused.
-  if (subscription && ((owner && owner.userId !== userId) || !usesOurKey(subscription))) {
+  if (subscription && (owner?.userId !== userId || !usesOurKey(subscription))) {
     await subscription.unsubscribe().catch(() => undefined);
     subscription = null;
   }
 
   for (let attempt = 0; attempt < 2; attempt++) {
+    if (version !== cleanupVersion) return "off";
     try {
       subscription ??= await registration.pushManager.subscribe({
         userVisibleOnly: true,
@@ -139,16 +154,25 @@ export async function enablePush(userId: string): Promise<PushState> {
     } catch {
       throw new PushError("Your browser couldn't create a notification subscription. Try again in a moment.");
     }
+    if (version !== cleanupVersion) {
+      await subscription.unsubscribe().catch(() => undefined);
+      return "off";
+    }
 
     const keys = subscription.toJSON().keys ?? {};
-    const { error } = await supabase.rpc("register_message_push_subscription", {
+    const { data: id, error } = await supabase.rpc("register_message_push_subscription", {
       p_endpoint: subscription.endpoint,
       p_p256dh: keys.p256dh,
       p_auth: keys.auth,
     });
     if (!error) {
-      writeOwner({ userId });
-      return "on";
+      const cancelled = version !== cleanupVersion;
+      if (!cancelled && writeOwner({ userId })) return "on";
+
+      await subscription.unsubscribe().catch(() => undefined);
+      if (id) await supabase.rpc("revoke_message_push_subscription", { p_subscription_id: id });
+      if (cancelled) return "off";
+      throw new PushError(STORAGE_ERROR);
     }
 
     // 42501: this endpoint is registered to another account. Get a fresh one once.
@@ -161,7 +185,7 @@ export async function enablePush(userId: string): Promise<PushState> {
 
 /** "Turn off on this device": remove the server registration, then the browser subscription. */
 export async function disablePush(): Promise<PushState> {
-  const support = getPushSupport();
+  const support = getBrowserPushSupport();
   if (support !== "supported") return support;
   const subscription = await currentSubscription();
   if (subscription) {
@@ -178,15 +202,19 @@ export async function disablePush(): Promise<PushState> {
 
 /** Call before signing out, while the session can still revoke this device. Never throws. */
 export async function releasePushBeforeSignOut() {
-  if (typeof window === "undefined" || getPushSupport() !== "supported" || !readOwner()) return;
+  if (typeof window === "undefined" || getBrowserPushSupport() !== "supported") return;
+  cleanupVersion++;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([
       disablePush(),
-      new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 4000)),
+      new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error("timeout")), 4000); }),
     ]);
   } catch {
     await unsubscribeBrowser();
     writeOwner(null);
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
@@ -196,9 +224,10 @@ export async function releasePushBeforeSignOut() {
  * browser subscription so the old account stops getting notifications here.
  */
 export async function syncPushOwner(userId: string | null) {
-  if (typeof window === "undefined" || getPushSupport() !== "supported") return;
+  if (typeof window === "undefined" || getBrowserPushSupport() !== "supported") return;
   const owner = readOwner();
-  if (owner && owner.userId !== userId) {
+  if (owner?.userId !== userId) {
+    cleanupVersion++;
     await unsubscribeBrowser();
     writeOwner(null);
   }

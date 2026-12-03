@@ -15,6 +15,90 @@ function loadReturnPath() {
   return exports;
 }
 
+function loadPushClient({ configure = true, existing = false, blocked = false } = {}) {
+  const state = { blocked, permissionRequests: 0, subscription: null, beforeRegister: () => {} };
+  const calls = [];
+  const storage = new Map();
+  const subscription = {
+    endpoint: 'https://push.example.test/subscription',
+    toJSON: () => ({ keys: { p256dh: 'key', auth: 'secret' } }),
+    async unsubscribe() { state.subscription = null; return true; },
+  };
+  if (existing) state.subscription = subscription;
+  const registration = { pushManager: {
+    getSubscription: async () => state.subscription,
+    subscribe: async () => (state.subscription = subscription),
+  } };
+  const Notification = {
+    permission: 'granted',
+    requestPermission: async () => { state.permissionRequests++; return 'granted'; },
+  };
+  const checkStorage = () => { if (state.blocked) throw new Error('Site storage blocked'); };
+  const exports = {};
+  const source = readFileSync(new URL('../src/lib/pushNotifications.ts', import.meta.url), 'utf8');
+  runInNewContext(ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+  }).outputText, {
+    exports, atob, setTimeout, clearTimeout, Notification,
+    process: { env: { NEXT_PUBLIC_MESSAGE_PUSH_VAPID_PUBLIC_KEY: configure ? 'AA' : '' } },
+    window: { isSecureContext: true, PushManager: {}, Notification },
+    navigator: { serviceWorker: { getRegistration: async () => registration, register: async () => registration, ready: Promise.resolve(registration) } },
+    localStorage: {
+      getItem: key => { checkStorage(); return storage.get(key) ?? null; },
+      setItem: (key, value) => { checkStorage(); storage.set(key, value); },
+      removeItem: key => { checkStorage(); storage.delete(key); },
+    },
+    require: () => ({ rpc: async (name, args) => {
+      calls.push([name, args]);
+      if (name === 'register_message_push_subscription') await state.beforeRegister();
+      return { data: 'subscription-id', error: null };
+    } }),
+  });
+  return { state, calls, ...exports };
+}
+
+test('blocked site storage prevents enabling notifications before the permission prompt', async () => {
+  const client = loadPushClient({ blocked: true });
+  await assert.rejects(client.enablePush('user-1'), /Allow site storage/);
+  assert.equal(client.state.permissionRequests, 0);
+  assert.equal(client.state.subscription, null);
+  assert.deepEqual(client.calls, []);
+});
+
+test('sign-out revokes an existing subscription without an owner marker or VAPID configuration', async () => {
+  const client = loadPushClient({ blocked: true, existing: true, configure: false });
+  await client.releasePushBeforeSignOut();
+  assert.equal(client.state.subscription, null);
+  assert.deepEqual(client.calls.map(([name]) => name), [
+    'get_my_message_push_subscription', 'revoke_message_push_subscription',
+  ]);
+  assert.equal(client.calls[1][1].p_subscription_id, 'subscription-id');
+});
+
+test('an account change removes a browser subscription without a known owner', async () => {
+  const client = loadPushClient({ existing: true });
+  await client.syncPushOwner('user-2');
+  assert.equal(client.state.subscription, null);
+});
+
+test('a successful registration is rolled back if saving the owner fails', async () => {
+  const client = loadPushClient();
+  client.state.beforeRegister = () => { client.state.blocked = true; };
+  await assert.rejects(client.enablePush('user-1'), /Allow site storage/);
+  assert.equal(client.state.subscription, null);
+  assert.deepEqual(client.calls.map(([name]) => name), [
+    'register_message_push_subscription', 'revoke_message_push_subscription',
+  ]);
+});
+
+test('sign-out cancels an enable request that is already registering', async () => {
+  const client = loadPushClient();
+  client.state.beforeRegister = client.releasePushBeforeSignOut;
+  assert.equal(await client.enablePush('user-1'), 'off');
+  assert.equal(client.state.subscription, null);
+  assert.equal(client.calls.at(-1)[0], 'revoke_message_push_subscription');
+});
+
 // Runs public/message-push-sw.js against a fake service worker global.
 function loadWorker(windows = []) {
   const listeners = {}, shown = [], opened = [];

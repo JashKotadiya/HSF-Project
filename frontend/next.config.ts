@@ -13,7 +13,7 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  
+
   // Volunteer pages were consolidated into /projects; keep old links working.
   async redirects() {
     return [

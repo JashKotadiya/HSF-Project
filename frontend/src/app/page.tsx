@@ -39,7 +39,7 @@ export default function AuthPortal() {
   useEffect(() => {
     if (user && role) router.replace(returnPath ?? dashboardPathForRole(role));
   }, [user, role, router, returnPath]);
-  
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const code = params.get("code");
