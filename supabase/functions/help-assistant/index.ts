@@ -95,14 +95,14 @@ const TOPICS: Topic[] = [
     title: "Create and manage projects",
     path: "/nonprofit/dashboard",
     text:
-      "Organizations manage volunteer projects under My Projects. Projects are grouped by status, such as live projects and drafts, and can be Active, Draft, Closed or Completed. Only Active projects accept applications. Create your first project from this page, then edit it or change its status.",
+      "Organizations manage volunteer projects under My Projects. Projects are grouped by status, such as live projects and drafts, and can be Active, Draft or Closed. Closed projects are shown as Completed on the dashboard. Only Active projects accept applications. Create your first project from this page, then edit it or change its status.",
   },
   {
     id: "applicants",
     title: "Review applicants",
     path: "/nonprofit/dashboard/applicants",
     text:
-      "Organizations review applicants under Applicants. Filter by project or search by name, email or project, select an applicant to see their answers, then choose Approve or Reject. Approving asks you to confirm first. You can also use 'Email applicant' to send a message; replies reach you only if you shared a contact email.",
+      "Organizations review applicants under Applicants. Filter by project or search by applicant name or project title, select an applicant to see their answers, then choose Approve or Reject. Approving asks you to confirm first. You can also use 'Email applicant' to send a message; replies reach you only if you shared a contact email.",
   },
   {
     id: "org-settings",
@@ -178,12 +178,19 @@ function cleanQuestion(value: unknown): string | null {
   return text && text.length <= MAX_QUESTION_LENGTH ? text : null;
 }
 
-// One use from a daily counter; false once the limit is reached. A database error is
-// thrown, never read as "allowed".
-async function takeUse(scope: string, limit: number) {
-  const { data, error } = await supabase.rpc("help_assistant_take", { p_scope: scope, p_limit: limit });
+// One user use and one site-wide use together. A database error is thrown, never
+// read as "allowed". Returns which limit blocked the question, if any.
+async function takeDailyUse(userScope: string, globalScope: string) {
+  const { data, error } = await supabase.rpc("help_assistant_take_pair", {
+    p_user_scope: userScope,
+    p_user_limit: USER_DAILY_LIMIT,
+    p_global_scope: globalScope,
+    p_global_limit: GLOBAL_DAILY_LIMIT,
+  });
   if (error) throw error;
-  return data === true;
+  if (data === "ok") return null;
+  if (data === "user_limit" || data === "global_limit") return data;
+  throw new Error("unexpected help_assistant_take_pair result");
 }
 
 class ProviderError extends Error {}
@@ -284,11 +291,13 @@ Deno.serve(async (req) => {
     }
 
     // Count the use before spending any quota. Limits are per day (UTC).
+    // Both counters move together so a full site quota cannot spend a user's day.
     const day = new Date().toISOString().slice(0, 10);
-    if (!(await takeUse(`user:${userId}:${day}`, USER_DAILY_LIMIT))) {
+    const blocked = await takeDailyUse(`user:${userId}:${day}`, `global:${day}`);
+    if (blocked === "user_limit") {
       return json({ error: LIMIT_REACHED, code: "limit" }, 429);
     }
-    if (!(await takeUse(`global:${day}`, GLOBAL_DAILY_LIMIT))) {
+    if (blocked === "global_limit") {
       return json({ error: UNAVAILABLE, code: "unavailable" }, 429);
     }
 
