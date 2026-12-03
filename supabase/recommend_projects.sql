@@ -1,6 +1,6 @@
 -- Issue #109: Deterministic project ↔ volunteer matching.
 -- Supplies the ranking contract for #93 / #94 / #95.
--- Fixes #114 (legacy skill strings).
+-- Fixes #113 (caller-visible project eligibility) and #114 (legacy skill strings).
 --
 -- Algorithm (weighted multi-signal relevance, no randomness, no embeddings):
 --   cause_score  = 50 when the project's cause is one of the caller's saved interests
@@ -10,7 +10,8 @@
 --   total_score  = cause_score + skill_score + peer_score  (0..100)
 --
 -- Tie-break (deterministic): total_score DESC, created_at DESC, id ASC.
--- Eligible listings: Active projects the caller has not already applied to.
+-- Eligible listings: Active projects the caller can already read through ordinary
+-- discovery (caller permissions / RLS), and that the caller has not applied to.
 -- Peer similarity: shares at least one interest cause, or skill Jaccard >= 0.25.
 -- Peer responses never include other users' identities, bios, resumes, or contacts.
 -- Run in Supabase → SQL Editor. Safe to re-run.
@@ -21,6 +22,7 @@ create or replace function public.normalize_skill_label(p_value text)
 returns text
 language sql
 immutable
+set search_path = ''
 as $$
   select nullif(lower(btrim(coalesce(p_value, ''))), '');
 $$;
@@ -31,6 +33,7 @@ create or replace function public.project_skill_labels(p_skills jsonb)
 returns text[]
 language sql
 immutable
+set search_path = ''
 as $$
   select coalesce(array_agg(distinct public.normalize_skill_label(elem) order by public.normalize_skill_label(elem)), '{}'::text[])
   from (
@@ -60,6 +63,7 @@ create or replace function public.skill_jaccard(p_left text[], p_right text[])
 returns numeric
 language sql
 immutable
+set search_path = ''
 as $$
   with left_skills as (
     select distinct public.normalize_skill_label(value) as skill
@@ -103,11 +107,11 @@ returns table (
 )
 language plpgsql
 stable
-security definer
-set search_path = public
+security invoker
+set search_path = ''
 as $$
 declare
-  v_uid uuid := auth.uid();
+  v_uid uuid := (select auth.uid());
 begin
   if v_uid is null then
     raise exception 'Sign in required'
@@ -148,7 +152,64 @@ $$;
 revoke all on function public.get_my_recommendation_signals() from public, anon;
 grant execute on function public.get_my_recommendation_signals() to authenticated;
 
+-- Privileged peer aggregation only (#113). Returns project_id counts — never
+-- peer identities, bios, resumes, or contact fields.
+create or replace function public.recommendation_peer_counts(
+  p_skills text[] default null
+)
+returns table (
+  project_id text,
+  similar_approved_count integer
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := (select auth.uid());
+  v_skills text[] := coalesce(p_skills, '{}'::text[]);
+  c_peer_jaccard constant numeric := 0.25;
+begin
+  if v_uid is null then
+    raise exception 'Sign in required'
+      using errcode = '42501';
+  end if;
+
+  return query
+  with similar_volunteers as (
+    select peer.id as peer_id
+    from public.profiles peer
+    where peer.id <> v_uid
+      and lower(coalesce(peer.role, 'volunteer')) not in ('nonprofit', 'organization', 'org')
+      and (
+        exists (
+          select 1
+          from public.volunteer_interests mine
+          join public.volunteer_interests theirs
+            on lower(btrim(theirs.cause)) = lower(btrim(mine.cause))
+          where mine.volunteer_id = v_uid
+            and theirs.volunteer_id = peer.id
+        )
+        or public.skill_jaccard(v_skills, public.project_skill_labels(peer.technical_skills)) >= c_peer_jaccard
+      )
+  )
+  select
+    a.project_id::text as project_id,
+    count(distinct a.volunteer_id)::integer as similar_approved_count
+  from public.applications a
+  join similar_volunteers sv on sv.peer_id = a.volunteer_id
+  where a.status = 'approved'
+  group by a.project_id::text;
+end;
+$$;
+
+revoke all on function public.recommendation_peer_counts(text[]) from public, anon;
+grant execute on function public.recommendation_peer_counts(text[]) to authenticated;
+
 -- Ranked recommendations for the signed-in volunteer (#109 / #94).
+-- Uses the caller's permissions for project eligibility so restricted Active
+-- rows stay hidden the same way ordinary discovery hides them (#113).
 create or replace function public.recommend_projects(
   p_limit integer default 12,
   p_offset integer default 0
@@ -173,11 +234,11 @@ returns table (
 )
 language plpgsql
 stable
-security definer
-set search_path = public
+security invoker
+set search_path = ''
 as $$
 declare
-  v_uid uuid := auth.uid();
+  v_uid uuid := (select auth.uid());
   v_limit integer := greatest(1, least(coalesce(p_limit, 12), 50));
   v_offset integer := greatest(0, coalesce(p_offset, 0));
   v_interests text[] := '{}'::text[];
@@ -185,7 +246,6 @@ declare
   v_cold_start boolean := true;
   -- Privacy: peer boost only when this many similar volunteers already joined.
   c_min_peer_cohort constant integer := 3;
-  c_peer_jaccard constant numeric := 0.25;
 begin
   if v_uid is null then
     raise exception 'Sign in required'
@@ -236,31 +296,9 @@ begin
         select 1 from my_apps m where m.project_id = p.id::text
       )
   ),
-  similar_volunteers as (
-    select peer.id as peer_id
-    from public.profiles peer
-    where peer.id <> v_uid
-      and lower(coalesce(peer.role, 'volunteer')) not in ('nonprofit', 'organization', 'org')
-      and (
-        exists (
-          select 1
-          from public.volunteer_interests mine
-          join public.volunteer_interests theirs
-            on lower(btrim(theirs.cause)) = lower(btrim(mine.cause))
-          where mine.volunteer_id = v_uid
-            and theirs.volunteer_id = peer.id
-        )
-        or public.skill_jaccard(v_skills, public.project_skill_labels(peer.technical_skills)) >= c_peer_jaccard
-      )
-  ),
   peer_counts as (
-    select
-      a.project_id::text as project_id,
-      count(distinct a.volunteer_id)::integer as similar_approved_count
-    from public.applications a
-    join similar_volunteers sv on sv.peer_id = a.volunteer_id
-    where a.status = 'approved'
-    group by a.project_id::text
+    select pc.project_id, pc.similar_approved_count
+    from public.recommendation_peer_counts(v_skills) pc
   ),
   scored as (
     select
@@ -357,9 +395,14 @@ begin
 end;
 $$;
 
-revoke all on function public.normalize_skill_label(text) from public, anon, authenticated;
-revoke all on function public.project_skill_labels(jsonb) from public, anon, authenticated;
-revoke all on function public.skill_jaccard(text[], text[]) from public, anon, authenticated;
+-- Pure label helpers have no table access. Authenticated callers need EXECUTE
+-- because recommend_projects / get_my_recommendation_signals use security invoker.
+revoke all on function public.normalize_skill_label(text) from public, anon;
+revoke all on function public.project_skill_labels(jsonb) from public, anon;
+revoke all on function public.skill_jaccard(text[], text[]) from public, anon;
+grant execute on function public.normalize_skill_label(text) to authenticated;
+grant execute on function public.project_skill_labels(jsonb) to authenticated;
+grant execute on function public.skill_jaccard(text[], text[]) to authenticated;
 revoke all on function public.recommend_projects(integer, integer) from public, anon;
 grant execute on function public.recommend_projects(integer, integer) to authenticated;
 

@@ -12,7 +12,7 @@ const peerC = '00000000-0000-0000-0000-000000000004';
 const owner = '00000000-0000-0000-0000-000000000005';
 const outsider = '00000000-0000-0000-0000-000000000006';
 
-async function fixture(t) {
+async function fixture(t, { restrictPosts = false } = {}) {
   const db = new PGlite();
   t.after(() => db.close());
   await db.exec(`
@@ -66,8 +66,22 @@ async function fixture(t) {
       ('edu-closed', '${owner}', 'Closed edu', 'Done', 'Closed', 'Education', '["React"]', '2026-02-04', 'Org', 'Amherst'),
       ('edu-draft', '${owner}', 'Draft edu', 'Soon', 'Draft', 'Education', '["React"]', '2026-02-05', 'Org', 'Amherst'),
       ('edu-applied', '${owner}', 'Already applied', 'Skip', 'Active', 'Education', '["React"]', '2026-02-06', 'Org', 'Amherst'),
-      ('edu-peer', '${owner}', 'Peer joined', 'Popular', 'Active', 'Education', '["React"]', '2026-01-15', 'Org', 'Amherst');
+      ('edu-peer', '${owner}', 'Peer joined', 'Popular', 'Active', 'Education', '["React"]', '2026-01-15', 'Org', 'Amherst'),
+      ('restricted-active', '${owner}', 'Hidden Active', 'Secret', 'Active', 'Education', '["React"]', '2026-02-07', 'Org', 'Amherst');
   `);
+
+  if (restrictPosts) {
+    // Mimic hosted discovery policies: Active alone is not enough when a row is
+    // hidden from the caller. Table owners bypass RLS, so tests exercise the
+    // authenticated role the same way recommend_projects (security invoker) does.
+    await db.exec(`
+      alter table public.posts enable row level security;
+      create policy posts_select_visible on public.posts
+        for select to authenticated, anon
+        using (id <> 'restricted-active');
+    `);
+  }
+
   await db.exec(sql('interests.sql'));
   await db.exec(sql('recommend_projects.sql'));
   return db;
@@ -100,14 +114,18 @@ test('recommendations rank by cause and skills and exclude applied or unavailabl
       )
     ).rows;
 
-    // edu-peer has a tighter React-only skill overlap than edu-react (React+CSS).
+    // Same cause+React score ties break by created_at DESC, so restricted-active
+    // (newer) ranks above edu-peer; edu-react scores lower (React+CSS vs React).
     assert.deepEqual(
       rows.map((row) => row.id),
-      ['edu-peer', 'edu-react', 'health-none', 'env-python'],
+      ['restricted-active', 'edu-peer', 'edu-react', 'health-none', 'env-python'],
     );
     assert.equal(rows[0].ranking_mode, 'personalized');
     assert.ok(Number(rows[0].cause_score) === 50);
-    assert.ok(Number(rows[0].skill_score) > Number(rows[1].skill_score));
+    const eduPeer = rows.find((row) => row.id === 'edu-peer');
+    const eduReact = rows.find((row) => row.id === 'edu-react');
+    assert.ok(eduPeer && eduReact);
+    assert.ok(Number(eduPeer.skill_score) > Number(eduReact.skill_score));
     assert.ok(rows[0].reasons.some((reason) => /interest in Education/i.test(reason)));
     assert.ok(rows[0].reasons.some((reason) => /skills/i.test(reason)));
     assert.ok(!rows.some((row) => ['edu-applied', 'edu-closed', 'edu-draft'].includes(row.id)));
@@ -239,5 +257,28 @@ test('legacy comma-separated profile skills score the same as JSON arrays (#114)
     assert.ok(arrayMatch);
     assert.equal(Number(arrayMatch.skill_score), Number(stringMatch.skill_score));
     assert.equal(arrayMatch.ranking_mode, stringMatch.ranking_mode);
+  });
+});
+
+test('recommendations omit Active projects the caller cannot read (#113)', async (t) => {
+  const db = await fixture(t, { restrictPosts: true });
+  await asUser(db, volunteer, async () => {
+    await db.query(`select * from public.save_my_interests(array['Education'])`);
+
+    const visible = (
+      await db.query(`select id from public.posts where id = 'restricted-active'`)
+    ).rows;
+    assert.equal(visible.length, 0);
+
+    const open = (
+      await db.query(`select id from public.posts where id = 'edu-react'`)
+    ).rows;
+    assert.equal(open.length, 1);
+
+    const rows = (
+      await db.query(`select id from public.recommend_projects(50, 0)`)
+    ).rows;
+    assert.ok(rows.some((row) => row.id === 'edu-react'));
+    assert.ok(!rows.some((row) => row.id === 'restricted-active'));
   });
 });

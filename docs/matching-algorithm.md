@@ -18,7 +18,7 @@ This project matches **volunteers to Active project listings**, not exclusive on
 | Interests / cause | `volunteer_interests` ↔ `posts.cause` | Shared `cause_categories` taxonomy |
 | Skills | `profiles.technical_skills` ↔ `posts.skills_needed` | Case-insensitive labels; Jaccard overlap; JSON arrays and legacy comma-separated JSON strings (#114) |
 | Confirmed participation | `applications.status = 'approved'` | Pending applications are history of intent, not work performed |
-| Eligibility | Active listings only; exclude projects the caller already applied to | Draft/Closed never recommended |
+| Eligibility | Active listings the caller can already read through ordinary discovery; exclude projects the caller already applied to | Draft/Closed never recommended; restricted Active rows stay hidden (#113) |
 
 Absent completion / milestone data is not invented. Peer boosts use **aggregates only** (never bios, resumes, emails, or identities).
 
@@ -45,8 +45,9 @@ Reasons are honest: peer wording appears only when `peer_score > 0`.
 
 ## RPCs
 
-- `get_my_recommendation_signals()` — caller's own interests, skills, and application counts (#93)
-- `recommend_projects(p_limit, p_offset)` — ranked rows with scores and reasons (#94 / #109)
+- `get_my_recommendation_signals()` — caller's own interests, skills, and application counts (#93); uses caller permissions
+- `recommend_projects(p_limit, p_offset)` — ranked rows with scores and reasons (#94 / #109); uses caller permissions for project eligibility so RLS matches ordinary discovery (#113)
+- `recommendation_peer_counts(p_skills)` — privileged helper that returns only per-project similar-approved counts; never peer identities
 
 Ordinary `search_projects` browsing stays independent.
 
