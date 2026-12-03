@@ -44,7 +44,7 @@ const VOLUNTEER_STEPS: TourStep[] = [
   {
     id: "volunteer-profile",
     title: "Build your profile",
-    body: "Add your skills here, and choose the cause areas you care about further down the page. Choose Save profile to keep your changes.",
+    body: "Add your skills here and choose Save profile. In Interests / Cause Areas farther down, choose the causes you care about and select Save interests.",
     path: "/volunteer/profile",
     target: "#skills",
     where: { label: "My Profile", href: "/volunteer/profile" },
