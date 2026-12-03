@@ -313,7 +313,7 @@ function Tour({ userId, role }: { userId: string; role: AppRole }) {
         )}
 
         {menuOpen && (
-          <div id="tour-help-menu" role="group" aria-label="Help options" className="flex w-60 flex-col gap-1 rounded-xl border border-[#CBD5E1] bg-white p-2 shadow-xl">
+          <div id="tour-help-menu" role="group" aria-label="Tour and help options" className="flex w-60 flex-col gap-1 rounded-xl border border-[#CBD5E1] bg-white p-2 shadow-xl">
             <button type="button" onClick={start} className="rounded-md px-3 py-2 text-left text-sm font-semibold text-[#092130] hover:bg-[#F1F5F9] focus-visible:outline-2 focus-visible:outline-[#4A0E99]">
               Take the guided tour
             </button>
@@ -339,7 +339,7 @@ function Tour({ userId, role }: { userId: string; role: AppRole }) {
           <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center rounded-full bg-[#114160] text-xs text-white">
             ?
           </span>
-          Help
+          Tour &amp; help
         </button>
       </div>
     </>

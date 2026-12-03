@@ -26,12 +26,12 @@ export type TourStep = {
 };
 
 const WELCOME_BODY =
-  "This short tour shows the main things you can do here. It never applies, messages or changes anything for you. You can skip it now and replay it any time from Help.";
+  "This short tour shows the main things you can do here. It never applies, messages or changes anything for you. You can skip it now and replay it any time from Tour & help.";
 
 const HELP_STEP: TourStep = {
   id: "help",
-  title: "Help is always here",
-  body: "Open Help to replay this tour or read the same guide as plain text.",
+  title: "Tour and help, any time",
+  body: "Open Tour & help to replay this tour or read the same guide as plain text.",
   target: "[data-tour-launcher]",
 };
 

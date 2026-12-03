@@ -81,6 +81,14 @@ npx tsc --noEmit --incremental false
 
 These scripts assume the base tables already exist. For a new Supabase project, obtain the base schema from a maintainer before applying these scripts in the SQL Editor.
 
+#### Project outcomes report
+
+For issue #46, the project measure is the number of completed projects whose current nonprofit owner answers Yes to “Did this project deliver something useful for your organization?” Response coverage counts both Yes and No answers. Each project counts once. For example, 10 completed projects with 5 Yes and 1 No produce 5 confirmed useful outcomes, 6 of 10 responses, and 4 awaiting response. An unanswered project has an unknown outcome. If no one has replied, the report says so. If people replied but all said No, it displays zero confirmed outcomes.
+
+Apply `supabase/project_outcomes.sql` after the base `posts` schema. Organizations can open **Report outcome** from a completed card in My Projects and save or update their answer. The report uses the app's existing `Closed` status, displayed as Completed. Reopened projects are excluded while active. Responses from a previous owner are ignored after a transfer, and deleting a project removes its response. This is a self-reported project metric. Consultations depend on the definition in #45, and hours and dollar estimates are outside this measure.
+
+HSF staff open **HSF Impact** at `/impact`. A trusted Supabase administrator must grant approved staff accounts the boolean `hsf_impact_admin: true` in server-managed `app_metadata`. Staff can sign in again to refresh the navigation link. The reporting RPC checks the current staff grant each time and returns aggregate counts. Use the [Supabase Auth Admin API](https://supabase.com/docs/reference/javascript/auth-admin-updateuserbyid) from a trusted server when setting the grant.
+
 Enable email and password authentication and configure authentication redirects for your local frontend URL, normally `http://localhost:3000`. If email confirmation is enabled, confirm your email before signing in.
 
 ### 4. Add environment variables

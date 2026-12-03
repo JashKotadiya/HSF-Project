@@ -285,6 +285,12 @@ test('Escape skips the tour', async t => {
   assert.equal(env.storage.values.get(savedKey(volunteer)), 'dismissed');
 });
 
+test('the always-visible button says "Tour & help", so it is not mistaken for the Help link in the top bar', async t => {
+  const env = await ready(t);
+  assert.match(env.ui.text(), /Tour & help/);
+  assert.doesNotMatch(env.ui.text().replace(/Tour & help/g, ''), /\bHelp\b/);
+});
+
 // ---- The Help button: replay and text version ---------------------------------------------------------------------------
 
 test('Help opens a menu to replay the tour or read it as text, and can replay a finished tour', async t => {
@@ -391,11 +397,11 @@ test('when every control is missing, the tour still reaches the Help step', asyn
   env.page.add('[data-tour-launcher]');
   await startFromOffer(env);
   await click(env.ui, 'Next');
-  for (let i = 0; i < 12 && !(cardNode(env.ui) && title(env.ui) === 'Help is always here'); i++) {
+  for (let i = 0; i < 12 && !(cardNode(env.ui) && title(env.ui) === 'Tour and help, any time'); i++) {
     env.clock.tick(WAIT);
     await env.ui.settle();
   }
-  assert.equal(title(env.ui), 'Help is always here');
+  assert.equal(title(env.ui), 'Tour and help, any time');
   assert.ok(env.ui.button('Finish'));
 });
 
@@ -486,7 +492,7 @@ test('on a small screen the card moves to the top for a control at the bottom, s
   await click(env.ui, 'Next');
   assert.equal(cardNode(env.ui).props['data-edge'], 'bottom', 'a control near the top keeps the card at the bottom');
   while (env.ui.button('Next')) await click(env.ui, 'Next');
-  assert.equal(title(env.ui), 'Help is always here');
+  assert.equal(title(env.ui), 'Tour and help, any time');
   assert.equal(cardNode(env.ui).props['data-layout'], 'docked');
   assert.equal(cardNode(env.ui).props['data-edge'], 'top', 'so the card does not cover the Help button');
   assert.match(cardNode(env.ui).props.className, /\btop-\[max/);
@@ -621,6 +627,6 @@ test('the text guide needs no overlay, no buttons and no network, and says how t
   const ui = await guidePage(t, signedOut);
   assert.equal(ui.all(node => node.type === 'button').length, 0);
   assert.equal(ui.requests.length, 0);
-  assert.match(ui.text(), /Help button at the bottom left/);
+  assert.match(ui.text(), /Tour & help button at the bottom left/);
   assert.equal(ui.find(node => node.type === 'PageHeader').props.title, 'Help guide');
 });

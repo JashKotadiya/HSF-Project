@@ -21,7 +21,7 @@ export default function TutorialGuidePage() {
       <PageHeader title="Help guide" subtitle="The main tasks on Human Service Forum, step by step." />
       <div className="mx-auto max-w-3xl space-y-12 px-6 py-12">
         <p className="text-sm text-[#475569]">
-          This is the same guide as the guided tour, as plain text. To take the tour, use the Help button at the bottom left of the
+          This is the same guide as the guided tour, as plain text. To take the tour, use the Tour & help button at the bottom left of the
           page. Nothing in this guide applies, messages or changes anything for you.
         </p>
 

@@ -13,12 +13,14 @@ const NAV_LINKS: Record<AppRole, { href: string; label: string }[]> = {
     { href: "/volunteer/projects", label: "My Projects" },
     { href: "/volunteer/profile", label: "My Profile" },
     { href: "/messages", label: "Messages" },
+    { href: "/help", label: "Help" },
   ],
   nonprofit: [
     { href: "/nonprofit/dashboard", label: "My Projects" },
     { href: "/nonprofit/dashboard/applicants", label: "Applicants" },
     { href: "/nonprofit/settings", label: "Settings" },
     { href: "/messages", label: "Messages" },
+    { href: "/help", label: "Help" },
   ],
 };
 
@@ -42,7 +44,10 @@ export default function Navbar() {
     router.replace("/");
   };
 
-  const links = user && role ? NAV_LINKS[role] : [];
+  const roleLinks = user && role ? NAV_LINKS[role] : [];
+  const links = user?.app_metadata?.hsf_impact_admin === true
+    ? [...roleLinks, { href: "/impact", label: "HSF Impact" }]
+    : roleLinks;
   const homeHref = user && role ? dashboardPathForRole(role) : "/";
   const currentHref = activeHref(pathname, links);
 

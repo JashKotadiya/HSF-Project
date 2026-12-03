@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import supabase from "@/lib/supabase";
 
@@ -10,11 +10,14 @@ export default function EmailApplicantForm({ applicationId }: { applicationId: s
   const [draft, setDraft] = useState({ subject: "", message: "" });
   const { subject, message } = draft;
   const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const [replyEnabled, setReplyEnabled] = useState(true);
 
   const send = async () => {
+    if (sendingRef.current || !subject.trim() || !message.trim()) return;
+    sendingRef.current = true;
     // The text this request carries. Anything typed after this point is a newer draft.
     const submitted = { subject, message };
     setSending(true);
@@ -23,8 +26,6 @@ export default function EmailApplicantForm({ applicationId }: { applicationId: s
     const { data, error: invokeError } = await supabase.functions.invoke("send-custom-email", {
       body: { application_id: applicationId, subject: submitted.subject, message: submitted.message },
     });
-    setSending(false);
-
     if (invokeError) {
       let msg = "Couldn't send the email. Please try again.";
       if (invokeError instanceof FunctionsHttpError) {
@@ -36,6 +37,8 @@ export default function EmailApplicantForm({ applicationId }: { applicationId: s
         }
       }
       setError(msg);
+      sendingRef.current = false;
+      setSending(false);
       return;
     }
     setSent(true);
@@ -47,6 +50,8 @@ export default function EmailApplicantForm({ applicationId }: { applicationId: s
         ? { subject: "", message: "" }
         : current,
     );
+    sendingRef.current = false;
+    setSending(false);
   };
 
   if (!open) {
@@ -55,7 +60,7 @@ export default function EmailApplicantForm({ applicationId }: { applicationId: s
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="rounded-md border border-[#A792FF] px-5 py-2.5 text-sm font-semibold text-[#4A0E99] transition hover:bg-[#EDE9FF]"
+          className="application-action application-action-secondary"
         >
           Email applicant
         </button>
@@ -71,6 +76,7 @@ export default function EmailApplicantForm({ applicationId }: { applicationId: s
       <h3 className="text-lg font-bold text-[#092130]">Email applicant</h3>
       <input
         type="text"
+        aria-label="Subject"
         value={subject}
         onChange={(e) => {
           const value = e.target.value;
@@ -81,6 +87,7 @@ export default function EmailApplicantForm({ applicationId }: { applicationId: s
         className={inputClass}
       />
       <textarea
+        aria-label="Email message"
         value={message}
         onChange={(e) => {
           const value = e.target.value;
@@ -91,27 +98,28 @@ export default function EmailApplicantForm({ applicationId }: { applicationId: s
         placeholder="Write your message. If you share a contact email, replies go to it."
         className={inputClass}
       />
-      {error && <p className="text-sm text-red-600">{error}</p>}
-      {sent && <p className="text-sm text-emerald-700">Email sent.</p>}
-            {sent && !replyEnabled && (
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {sent && <p role="status" className="text-sm text-emerald-700">Email sent.</p>}
+      {sending && <p role="status" className="text-sm text-[#475569]">Sending email...</p>}
+      {sent && !replyEnabled && (
         <p className="text-sm text-[#64748B]">
           The applicant can&apos;t reply by email, because you haven&apos;t shared a contact email. You can add one under
           Contact sharing.
         </p>
       )}
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3">
         <button
           type="button"
           onClick={send}
           disabled={sending || !subject.trim() || !message.trim()}
-          className="rounded-md bg-[#4A0E99] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#3a0b78] disabled:opacity-60"
+          className="application-action application-action-primary"
         >
           {sending ? "Sending…" : "Send"}
         </button>
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="rounded-md px-5 py-2.5 text-sm font-semibold text-[#475569] hover:bg-[#F1F5F9]"
+          className="application-action application-action-secondary"
         >
           Close
         </button>
