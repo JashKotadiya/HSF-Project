@@ -1,5 +1,6 @@
 -- Issue #109: Deterministic project ↔ volunteer matching.
 -- Supplies the ranking contract for #93 / #94 / #95.
+-- Fixes #114 (legacy skill strings).
 --
 -- Algorithm (weighted multi-signal relevance, no randomness, no embeddings):
 --   cause_score  = 50 when the project's cause is one of the caller's saved interests
@@ -24,20 +25,33 @@ as $$
   select nullif(lower(btrim(coalesce(p_value, ''))), '');
 $$;
 
+-- Accept JSON arrays and the legacy My Profile comma-separated JSON string
+-- format (for example '"React, TypeScript"') so both score the same (#114).
 create or replace function public.project_skill_labels(p_skills jsonb)
 returns text[]
 language sql
 immutable
 as $$
-  select coalesce(array_agg(distinct public.normalize_skill_label(elem)), '{}'::text[])
+  select coalesce(array_agg(distinct public.normalize_skill_label(elem) order by public.normalize_skill_label(elem)), '{}'::text[])
   from (
-    select jsonb_array_elements_text(
-      case
-        when p_skills is null then '[]'::jsonb
-        when jsonb_typeof(p_skills) = 'array' then p_skills
-        else '[]'::jsonb
-      end
-    ) as elem
+    select jsonb_array_elements_text(p_skills) as elem
+    where p_skills is not null
+      and jsonb_typeof(p_skills) = 'array'
+
+    union all
+
+    select trim(both from part) as elem
+    from unnest(
+      string_to_array(
+        case
+          when p_skills is not null and jsonb_typeof(p_skills) = 'string'
+            then p_skills #>> '{}'
+          else null
+        end,
+        ','
+      )
+    ) as part
+    where nullif(trim(both from part), '') is not null
   ) skills
   where public.normalize_skill_label(elem) is not null;
 $$;

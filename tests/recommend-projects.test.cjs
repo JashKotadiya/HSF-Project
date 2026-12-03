@@ -183,3 +183,61 @@ test('anonymous callers are rejected and the script is safe to re-run', async (t
     );
   });
 });
+
+test('legacy comma-separated profile skills score the same as JSON arrays (#114)', async (t) => {
+  const db = await fixture(t);
+  await asUser(db, outsider, async () => {
+    await db.query(
+      `update public.profiles
+       set technical_skills = '"React, TypeScript"'::jsonb
+       where id = $1`,
+      [outsider],
+    );
+
+    const signals = (await db.query(`select * from public.get_my_recommendation_signals()`)).rows[0];
+    assert.equal(signals.has_skills, true);
+    assert.equal(signals.cold_start, false);
+    assert.deepEqual(signals.skills, ['react', 'typescript']);
+
+    await db.query(
+      `update public.posts
+       set skills_needed = '"React, TypeScript"'::jsonb
+       where id = 'edu-react'`,
+    );
+
+    const stringRows = (
+      await db.query(
+        `select id, skill_score, ranking_mode, reasons
+         from public.recommend_projects(20, 0)`,
+      )
+    ).rows;
+    const stringMatch = stringRows.find((row) => row.id === 'edu-react');
+    assert.ok(stringMatch);
+    assert.equal(Number(stringMatch.skill_score), 40);
+    assert.equal(stringMatch.ranking_mode, 'personalized');
+    assert.ok(stringMatch.reasons.some((reason) => /skills/i.test(reason)));
+
+    await db.query(
+      `update public.profiles
+       set technical_skills = '["React", "TypeScript"]'::jsonb
+       where id = $1`,
+      [outsider],
+    );
+    await db.query(
+      `update public.posts
+       set skills_needed = '["React", "TypeScript"]'::jsonb
+       where id = 'edu-react'`,
+    );
+
+    const arrayRows = (
+      await db.query(
+        `select id, skill_score, ranking_mode
+         from public.recommend_projects(20, 0)`,
+      )
+    ).rows;
+    const arrayMatch = arrayRows.find((row) => row.id === 'edu-react');
+    assert.ok(arrayMatch);
+    assert.equal(Number(arrayMatch.skill_score), Number(stringMatch.skill_score));
+    assert.equal(arrayMatch.ranking_mode, stringMatch.ranking_mode);
+  });
+});

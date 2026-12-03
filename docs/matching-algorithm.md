@@ -16,7 +16,7 @@ This project matches **volunteers to Active project listings**, not exclusive on
 | Signal | Source | Notes |
 | --- | --- | --- |
 | Interests / cause | `volunteer_interests` ↔ `posts.cause` | Shared `cause_categories` taxonomy |
-| Skills | `profiles.technical_skills` ↔ `posts.skills_needed` | Case-insensitive labels; Jaccard overlap |
+| Skills | `profiles.technical_skills` ↔ `posts.skills_needed` | Case-insensitive labels; Jaccard overlap; JSON arrays and legacy comma-separated JSON strings (#114) |
 | Confirmed participation | `applications.status = 'approved'` | Pending applications are history of intent, not work performed |
 | Eligibility | Active listings only; exclude projects the caller already applied to | Draft/Closed never recommended |
 
