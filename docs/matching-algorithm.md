@@ -47,7 +47,7 @@ Reasons are honest: peer wording appears only when `peer_score > 0`.
 
 - `get_my_recommendation_signals()` — caller's own interests, skills, and application counts (#93); uses caller permissions
 - `recommend_projects(p_limit, p_offset)` — ranked rows with scores and reasons (#94 / #109); uses caller permissions for project eligibility so RLS matches ordinary discovery (#113)
-- `recommendation_peer_counts(p_skills)` — privileged helper that returns only per-project similar-approved counts; never peer identities
+- `recommendation_peer_boosts()` — privileged helper that returns only project ids already at the private cohort minimum; never raw counts or peer identities (#126)
 
 Ordinary `search_projects` browsing stays independent.
 

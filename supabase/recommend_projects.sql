@@ -1,6 +1,7 @@
 -- Issue #109: Deterministic project ↔ volunteer matching.
 -- Supplies the ranking contract for #93 / #94 / #95.
--- Fixes #113 (caller-visible project eligibility) and #114 (legacy skill strings).
+-- Fixes #113 (caller-visible project eligibility), #114 (legacy skill strings),
+-- and #126 (threshold peer signals only; no raw counts below the cohort).
 --
 -- Algorithm (weighted multi-signal relevance, no randomness, no embeddings):
 --   cause_score  = 50 when the project's cause is one of the caller's saved interests
@@ -152,14 +153,15 @@ $$;
 revoke all on function public.get_my_recommendation_signals() from public, anon;
 grant execute on function public.get_my_recommendation_signals() to authenticated;
 
--- Privileged peer aggregation only (#113). Returns project_id counts — never
--- peer identities, bios, resumes, or contact fields.
-create or replace function public.recommendation_peer_counts(
-  p_skills text[] default null
-)
+-- Privileged peer aggregation only (#113 / #126). Returns project ids that already
+-- meet the private cohort minimum — never raw counts, peer identities, bios,
+-- resumes, or contact fields. Matching inputs come from the caller's saved
+-- profile and interests, not from caller-supplied arguments.
+drop function if exists public.recommendation_peer_counts(text[]);
+
+create or replace function public.recommendation_peer_boosts()
 returns table (
-  project_id text,
-  similar_approved_count integer
+  project_id text
 )
 language plpgsql
 stable
@@ -168,13 +170,20 @@ set search_path = ''
 as $$
 declare
   v_uid uuid := (select auth.uid());
-  v_skills text[] := coalesce(p_skills, '{}'::text[]);
+  v_skills text[] := '{}'::text[];
   c_peer_jaccard constant numeric := 0.25;
+  c_min_peer_cohort constant integer := 3;
 begin
   if v_uid is null then
     raise exception 'Sign in required'
       using errcode = '42501';
   end if;
+
+  select coalesce(public.project_skill_labels(p.technical_skills), '{}'::text[])
+  into v_skills
+  from public.profiles p
+  where p.id = v_uid;
+  v_skills := coalesce(v_skills, '{}'::text[]);
 
   return query
   with similar_volunteers as (
@@ -193,19 +202,32 @@ begin
         )
         or public.skill_jaccard(v_skills, public.project_skill_labels(peer.technical_skills)) >= c_peer_jaccard
       )
+  ),
+  peer_counts as (
+    select
+      a.project_id::text as project_id,
+      count(distinct a.volunteer_id)::integer as similar_approved_count
+    from public.applications a
+    join similar_volunteers sv on sv.peer_id = a.volunteer_id
+    where a.status = 'approved'
+    group by a.project_id::text
   )
-  select
-    a.project_id::text as project_id,
-    count(distinct a.volunteer_id)::integer as similar_approved_count
-  from public.applications a
-  join similar_volunteers sv on sv.peer_id = a.volunteer_id
-  where a.status = 'approved'
-  group by a.project_id::text;
+  select pc.project_id
+  from peer_counts pc
+  join public.posts p on p.id::text = pc.project_id
+  where pc.similar_approved_count >= c_min_peer_cohort
+    and lower(p.status) = 'active'
+    and not exists (
+      select 1
+      from public.applications mine
+      where mine.volunteer_id = v_uid
+        and mine.project_id::text = pc.project_id
+    );
 end;
 $$;
 
-revoke all on function public.recommendation_peer_counts(text[]) from public, anon;
-grant execute on function public.recommendation_peer_counts(text[]) to authenticated;
+revoke all on function public.recommendation_peer_boosts() from public, anon;
+grant execute on function public.recommendation_peer_boosts() to authenticated;
 
 -- Ranked recommendations for the signed-in volunteer (#109 / #94).
 -- Uses the caller's permissions for project eligibility so restricted Active
@@ -244,8 +266,6 @@ declare
   v_interests text[] := '{}'::text[];
   v_skills text[] := '{}'::text[];
   v_cold_start boolean := true;
-  -- Privacy: peer boost only when this many similar volunteers already joined.
-  c_min_peer_cohort constant integer := 3;
 begin
   if v_uid is null then
     raise exception 'Sign in required'
@@ -296,9 +316,9 @@ begin
         select 1 from my_apps m where m.project_id = p.id::text
       )
   ),
-  peer_counts as (
-    select pc.project_id, pc.similar_approved_count
-    from public.recommendation_peer_counts(v_skills) pc
+  peer_boosts as (
+    select pb.project_id
+    from public.recommendation_peer_boosts() pb
   ),
   scored as (
     select
@@ -306,12 +326,11 @@ begin
       case when e.cause_match then 50::numeric else 0::numeric end as cause_score,
       round(40 * e.skill_overlap, 2) as skill_score,
       case
-        when coalesce(pc.similar_approved_count, 0) >= c_min_peer_cohort then 10::numeric
+        when pb.project_id is not null then 10::numeric
         else 0::numeric
-      end as peer_score,
-      coalesce(pc.similar_approved_count, 0) as similar_approved_count
+      end as peer_score
     from eligible e
-    left join peer_counts pc on pc.project_id = e.id
+    left join peer_boosts pb on pb.project_id = e.id
   ),
   explained as (
     select

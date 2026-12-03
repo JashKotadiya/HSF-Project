@@ -161,6 +161,62 @@ test('peer participation boosts only with a private cohort of similar approved v
   });
 });
 
+test('the peer helper exposes only thresholded project ids, never raw counts (#126)', async (t) => {
+  const db = await fixture(t);
+  await asUser(db, volunteer, async () => {
+    await db.query(`select * from public.save_my_interests(array['Education'])`);
+  });
+  // One similar approved volunteer is below the private cohort minimum of three.
+  await asUser(db, peerA, async () => {
+    await db.query(`select * from public.save_my_interests(array['Education'])`);
+    await db.query(
+      `insert into public.applications (project_id, volunteer_id, status) values ('edu-peer', $1, 'approved')`,
+      [peerA],
+    );
+  });
+
+  await asUser(db, volunteer, async () => {
+    const resultColumns = (
+      await db.query(
+        `select pg_catalog.pg_get_function_result(p.oid) as result
+         from pg_proc p
+         join pg_namespace n on n.oid = p.pronamespace
+         where n.nspname = 'public' and p.proname = 'recommendation_peer_boosts'`,
+      )
+    ).rows[0];
+    assert.match(resultColumns.result, /project_id/);
+    assert.doesNotMatch(resultColumns.result, /similar_approved_count|count/i);
+
+    const belowThreshold = (
+      await db.query(`select project_id from public.recommendation_peer_boosts()`)
+    ).rows;
+    assert.equal(belowThreshold.length, 0);
+
+    const ranked = (
+      await db.query(`select id, peer_score from public.recommend_projects(20, 0)`)
+    ).rows;
+    assert.equal(Number(ranked.find((row) => row.id === 'edu-peer')?.peer_score ?? 0), 0);
+  });
+
+  for (const peer of [peerB, peerC]) {
+    await asUser(db, peer, async () => {
+      await db.query(`select * from public.save_my_interests(array['Education'])`);
+      await db.query(
+        `insert into public.applications (project_id, volunteer_id, status) values ('edu-peer', $1, 'approved')`,
+        [peer],
+      );
+    });
+  }
+
+  await asUser(db, volunteer, async () => {
+    const boosted = (
+      await db.query(`select project_id from public.recommendation_peer_boosts()`)
+    ).rows.map((row) => row.project_id);
+    assert.deepEqual(boosted, ['edu-peer']);
+    assert.ok(!JSON.stringify(boosted).includes(peerA));
+  });
+});
+
 test('cold-start callers get honest general guidance and stable pagination', async (t) => {
   const db = await fixture(t);
   await asUser(db, outsider, async () => {
