@@ -40,3 +40,21 @@ body {
 .message-action {
   @apply inline-flex min-h-10 items-center justify-center rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-sm font-semibold text-[#114160] transition hover:bg-[#F1F5F9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2182BF] disabled:cursor-not-allowed disabled:opacity-50;
 }
+
+.application-action {
+  @apply inline-flex min-h-11 items-center justify-center rounded-lg border px-4 py-2.5 text-center text-sm font-semibold
+    [overflow-wrap:anywhere] transition focus-visible:outline-2 focus-visible:outline-offset-2
+    focus-visible:outline-[#2182BF] disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+.application-action-primary {
+  @apply border-[#114160] bg-[#114160] text-white hover:bg-[#092130] disabled:hover:bg-[#114160];
+}
+
+.application-action-secondary {
+  @apply border-[#CBD5E1] bg-white text-[#114160] hover:bg-[#F1F5F9] disabled:hover:bg-white;
+}
+
+.application-action-danger {
+  @apply border-red-200 bg-red-50 text-red-700 enabled:hover:bg-red-100 focus-visible:outline-red-700;
+}

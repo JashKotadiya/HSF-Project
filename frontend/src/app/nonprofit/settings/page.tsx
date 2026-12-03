@@ -440,7 +440,7 @@ export default function NonprofitSettingsPage() {
             <Link href="/nonprofit/dashboard" className="rounded-md border border-[#CBD5E1] bg-white px-5 py-3 text-sm font-semibold text-[#092130] transition hover:bg-[#F1F5F9]">
               Back to Dashboard
             </Link>
-            <button type="submit" disabled={saving || !hasChanges || loadedUserId !== userId} className="rounded-md bg-[#114160] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#092130] disabled:cursor-not-allowed disabled:opacity-60">
+            <button type="submit" disabled={saving || !hasChanges || loadedUserId !== userId} className="application-action application-action-primary">
               {saving ? "Saving..." : "Save Changes"}
             </button>
           </div>
