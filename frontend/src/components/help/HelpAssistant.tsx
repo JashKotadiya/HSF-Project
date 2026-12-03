@@ -14,6 +14,12 @@ type Outcome =
   | { kind: "answer"; supported: boolean; answer: string; links: HelpLink[] }
   | { kind: "error"; message: string };
 
+/**
+ * Everything typed, asked or answered here belongs to one signed-in account. `token` tells
+ * one such session from the next, so a reply to an earlier session can never land in a later one.
+ */
+type Session = { token: number; userId: string; question: string; asking: boolean; outcome: Outcome | null };
+
 /** Where each kind of account can go next, whether or not the assistant could answer. */
 const QUICK_LINKS: Record<"volunteer" | "nonprofit", HelpLink[]> = {
   volunteer: [
@@ -60,24 +66,46 @@ function LinkList({ title, links }: { title: string; links: HelpLink[] }) {
  */
 export default function HelpAssistant() {
   const { loading, user, role } = useAuth();
-  const [question, setQuestion] = useState("");
-  const [asking, setAsking] = useState(false);
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
-  // One question at a time, even if Ask is pressed twice before the page updates.
-  const busy = useRef(false);
+  const userId = user?.id ?? null;
+  const [session, setSession] = useState<Session | null>(null);
+  // Which session has a question in flight: one at a time, even if Ask is pressed twice
+  // before the page updates. `tokens` hands out a new number for each new session.
+  const pending = useRef<number | null>(null);
+  const tokens = useRef(0);
+
+  // Sign-out or a different account: forget the previous session's question and answer.
+  // A reply that is still on its way finds no matching session and is dropped.
+  if (session && session.userId !== userId) setSession(null);
+  const mine = session && session.userId === userId ? session : null;
+  const question = mine?.question ?? "";
+  const asking = mine?.asking ?? false;
+  const outcome = mine?.outcome ?? null;
 
   const quickLinks = QUICK_LINKS[role ?? "volunteer"];
   const trimmed = question.trim();
 
+  const change = (value: string) => {
+    if (!userId) return;
+    const token = ++tokens.current; // used only when this starts a new session
+    setSession((previous) =>
+      previous && previous.userId === userId
+        ? { ...previous, question: value }
+        : { token, userId, question: value, asking: false, outcome: null },
+    );
+  };
+
   const ask = async () => {
-    if (!trimmed || busy.current) return;
-    busy.current = true;
-    setAsking(true);
-    setOutcome(null);
+    if (!mine || !trimmed || pending.current === mine.token) return;
+    const { token } = mine;
+    // Changes only the session this question was asked in.
+    const update = (apply: (current: Session) => Session) =>
+      setSession((previous) => (previous && previous.token === token ? apply(previous) : previous));
+    pending.current = token;
+    update((current) => ({ ...current, asking: true, outcome: null }));
 
     const { data, error } = await supabase.functions.invoke("help-assistant", { body: { question: trimmed } });
-    busy.current = false;
-    setAsking(false);
+    if (pending.current === token) pending.current = null;
+    const finish = (result: Outcome) => update((current) => ({ ...current, asking: false, outcome: result }));
 
     if (error) {
       let message = UNAVAILABLE;
@@ -89,18 +117,18 @@ export default function HelpAssistant() {
           // keep the generic message
         }
       }
-      setOutcome({ kind: "error", message });
+      finish({ kind: "error", message });
       return;
     }
 
     if (typeof data?.answer !== "string" || !data.answer) {
-      setOutcome({ kind: "error", message: UNAVAILABLE });
+      finish({ kind: "error", message: UNAVAILABLE });
       return;
     }
     const links = Array.isArray(data.links)
       ? (data.links as HelpLink[]).filter((link) => typeof link?.label === "string" && isInternalPath(link?.path))
       : [];
-    setOutcome({ kind: "answer", supported: data.supported === true, answer: data.answer, links });
+    finish({ kind: "answer", supported: data.supported === true, answer: data.answer, links });
   };
 
   if (loading) {
@@ -141,7 +169,7 @@ export default function HelpAssistant() {
         <textarea
           id="help-question"
           value={question}
-          onChange={(e) => setQuestion(e.target.value)}
+          onChange={(e) => change(e.target.value)}
           maxLength={MAX_QUESTION_LENGTH}
           rows={3}
           placeholder="For example: How do I apply to a project?"
