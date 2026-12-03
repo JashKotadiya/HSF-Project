@@ -13,7 +13,7 @@ export default function MessagingInbox() {
   const { user, role, loading } = useAuth();
   const applicationId = useSearchParams().get("application");
   if (loading) return <p role="status" className="p-6">Loading your account...</p>;
-  <Link href={loginPathFor(applicationId ? messageLink(applicationId) : "/messages")} className="text-[#114160] underline">Log in</Link>
+  if (!user || !role) return <main className="mx-auto max-w-xl p-6"><h1 className="text-2xl font-bold">Messages</h1><p className="my-4">Sign in to see your conversations.</p><Link href={loginPathFor(applicationId ? messageLink(applicationId) : "/messages")} className="text-[#114160] underline">Log in</Link></main>;
   return <Inbox key={user.id} userId={user.id} role={role} applicationId={applicationId} />;
 }
 function Inbox({ userId, role, applicationId }: { userId: string; role: AppRole; applicationId: string | null }) {
