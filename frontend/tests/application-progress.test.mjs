@@ -126,7 +126,7 @@ test('separate reads that disagree do not show an approval or invent a reversal'
   assert.match(cardText(ui), /Approved on/);
 });
 
-test('a failed project lookup leaves progress visible and can be retried', async t => {
+test('a failed project lookup leaves progress visible, is not shown as removed, and can be retried', async t => {
   let fail = true;
   const ui = setup(t, {
     applications: [app({ status: 'approved' })],
@@ -136,14 +136,53 @@ test('a failed project lookup leaves progress visible and can be retried', async
   await expand(ui);
   const alert = ui.find(node => node.props?.role === 'alert');
   assert.match(ui.text(alert), /Couldn't load project details/);
-  assert.match(cardText(ui), /Project details unavailable/);
-  assert.doesNotMatch(cardText(ui), /removed/i);
+  assert.match(cardText(ui), /Project details couldn't load/);
+  assert.match(ui.text(timeline(ui)), /Couldn't load project details\. Try again to see the project link\./);
+  assert.doesNotMatch(cardText(ui), /removed|no longer available/i);
   assert.deepEqual(stages(ui).at(-1), 'Approved : approved');
   fail = false;
-  ui.click('Try again'); await ui.settle();
+  ui.click('Reload project details'); await ui.settle();
   assert.match(cardText(ui), /Community website/);
+  assert.match(cardText(ui), /Open project/);
   assert.ok(!ui.find(node => node.props?.role === 'alert'));
+  assert.ok(!ui.text().includes('Reload project details'));
   assert.deepEqual(links(ui, timeline(ui)), ['/projects/project-1']);
+});
+
+test('a project that is genuinely no longer returned is shown as unavailable, not as a load failure', async t => {
+  const ui = setup(t, {
+    applications: [app({ project_id: 'project-gone' })],
+  });
+  await ui.settle();
+  await expand(ui);
+  assert.match(cardText(ui), /Project no longer available/);
+  assert.match(ui.text(timeline(ui)), /This project is no longer available\./);
+  assert.ok(!ui.find(node => node.props?.role === 'alert'));
+  assert.ok(!ui.text().includes("Couldn't load project details"));
+  assert.ok(!ui.text().includes('Reload project details'));
+});
+
+test('a failed project refresh keeps the last loaded project details and recovers on retry', async t => {
+  let fail = false;
+  const current = projects.map(project => ({ ...project }));
+  const ui = setup(t, {
+    projectsResponse: () => fail ? json({ message: 'Unavailable' }, 500) : json(current),
+  });
+  await ui.settle();
+  await expand(ui);
+  assert.match(cardText(ui), /Community website/);
+  fail = true;
+  current[0].title = 'Community website v2';
+  ui.focus(); await ui.settle();
+  assert.match(cardText(ui), /Community website/);
+  assert.doesNotMatch(cardText(ui), /couldn't load|no longer available/i);
+  assert.deepEqual(links(ui, timeline(ui)), ['/projects/project-1']);
+  const alert = ui.find(node => node.props?.role === 'alert');
+  assert.match(ui.text(alert), /Couldn't refresh project details/);
+  fail = false;
+  ui.click('Try again'); await ui.settle();
+  assert.match(cardText(ui), /Community website v2/);
+  assert.ok(!ui.find(node => node.props?.role === 'alert'));
 });
 
 test('returning to the page refreshes saved progress, and a failed refresh keeps the last saved state', async t => {
