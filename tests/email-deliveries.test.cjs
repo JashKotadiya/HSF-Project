@@ -66,6 +66,47 @@ test('only known email kinds are accepted', async t => {
   await assert.rejects(db.query("INSERT INTO public.email_deliveries (application_id, kind) VALUES ($1, 'anything')", [A3]));
 });
 
+test('status emails can be tracked alongside the match emails', async t => {
+  const db = await fixture(t);
+  for (const kind of ['status_received', 'status_viewed', 'status_rejected']) {
+    await db.query('INSERT INTO public.email_deliveries (application_id, kind) VALUES ($1, $2)', [A3, kind]);
+  }
+  assert.deepEqual((await kinds(db, A3)).map(row => row.kind), ['status_received', 'status_rejected', 'status_viewed'].sort());
+});
+
+test('a table created with the older list of kinds is upgraded, keeping its rows', async t => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(`
+    CREATE ROLE anon NOLOGIN;
+    CREATE ROLE authenticated NOLOGIN;
+    CREATE TABLE public.applications (id uuid PRIMARY KEY, match_emailed_at timestamptz, poster_notified_at timestamptz);
+    INSERT INTO public.applications VALUES ('${A3}', NULL, NULL);
+    CREATE TABLE public.email_deliveries (
+      application_id uuid NOT NULL REFERENCES public.applications (id) ON DELETE CASCADE,
+      kind text NOT NULL,
+      claimed_at timestamptz NOT NULL DEFAULT now(),
+      sent_at timestamptz,
+      PRIMARY KEY (application_id, kind),
+      CONSTRAINT email_deliveries_kind_check CHECK (
+        kind IN ('new_application_organization', 'new_application_volunteer', 'match_volunteer', 'match_organization')
+      )
+    );
+    INSERT INTO public.email_deliveries (application_id, kind, sent_at) VALUES ('${A3}', 'match_volunteer', now());
+  `);
+  await assert.rejects(db.query("INSERT INTO public.email_deliveries (application_id, kind) VALUES ($1, 'status_rejected')", [A3]));
+
+  await db.exec(setupSql);
+  await db.exec(setupSql);
+
+  await db.query("INSERT INTO public.email_deliveries (application_id, kind) VALUES ($1, 'status_rejected')", [A3]);
+  assert.deepEqual(await kinds(db, A3), [
+    { kind: 'match_volunteer', sent: true },
+    { kind: 'status_rejected', sent: false },
+  ]);
+  await assert.rejects(db.query("INSERT INTO public.email_deliveries (application_id, kind) VALUES ($1, 'anything')", [A3]));
+});
+
 test('deliveries disappear with their application', async t => {
   const db = await fixture(t);
   await db.query('DELETE FROM public.applications WHERE id = $1', [A1]);
