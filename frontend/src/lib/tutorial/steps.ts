@@ -53,7 +53,7 @@ const VOLUNTEER_STEPS: TourStep[] = [
   {
     id: "volunteer-contact",
     title: "Contact sharing is optional",
-    body: "You can add a contact email and choose whether organizations reviewing your applications can see it. Sharing is off by default. Your login email stays private and is only used to send you notifications.",
+    body: "You can share a contact email with organizations while your applications are under review or approved. Sharing is off by default. Your login email stays private.",
     path: "/volunteer/profile",
     target: "#volunteer-contact-email",
     where: { label: "My Profile", href: "/volunteer/profile" },
@@ -77,7 +77,7 @@ const VOLUNTEER_STEPS: TourStep[] = [
   {
     id: "volunteer-track",
     title: "Track your applications",
-    body: "A new application shows as Under review. You get an email when the organization decides. Approved projects move to Current projects. Choose Show timeline on a card to see each step so far.",
+    body: "A new application shows as Under review. Approved projects move to Current projects. Choose Show timeline to see saved progress. The platform emails decisions when notifications are configured.",
     path: "/volunteer/projects",
     target: 'nav a[href="/volunteer/projects"]',
     where: { label: "My Projects", href: "/volunteer/projects" },
@@ -109,7 +109,7 @@ const ORGANIZATION_STEPS: TourStep[] = [
   {
     id: "organization-contact",
     title: "Contact sharing is optional",
-    body: "You can add a contact email and choose whether volunteers who apply to your projects can see it. Sharing is off by default. Your login email stays private and is only used to send you notifications.",
+    body: "You can share a contact email with volunteers whose applications are under review or approved. Sharing is off by default. Your login email stays private.",
     path: "/nonprofit/settings",
     target: "#contact-email",
     where: { label: "Settings", href: "/nonprofit/settings" },
@@ -133,7 +133,7 @@ const ORGANIZATION_STEPS: TourStep[] = [
   {
     id: "organization-decision",
     title: "Approve or reject",
-    body: "Select an applicant in this list to read their answers and resume, then choose Approve or Reject. You are asked to confirm before an approval is saved, and the volunteer gets an email about either decision. The tour never makes a decision for you.",
+    body: "Select an applicant to read their answers and resume, then choose Approve or Reject. Confirm before an approval is saved. The platform emails the volunteer about either decision when notifications are configured. The tour never makes a decision for you.",
     path: "/nonprofit/dashboard/applicants",
     target: "main aside ul li button",
     where: { label: "Applicants", href: "/nonprofit/dashboard/applicants" },

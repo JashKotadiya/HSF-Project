@@ -18,15 +18,14 @@ Writing rules for both places: plain language, short sentences, no em dashes, no
 
 ## Two kinds of email address
 
-Every account has two separate email addresses. The tour and Help guide explain them separately.
+The platform distinguishes your private login email from an optional contact email.
 
 **Login email (private).** The address used to sign in. The platform uses it to send notifications, such as an application decision. It is never shown to the other side of an application. On the application form it appears as Account email, with the note that it is not shown to the organization.
 
 **Contact email (optional).** An extra address a person can add under Contact Preferences and choose to share. Sharing is off by default and can only be turned on once a contact email is entered.
 
-- A volunteer's shared contact email is visible to organizations reviewing that volunteer's applications. It is not needed to apply.
-- An organization's shared contact email is visible to volunteers who apply to its projects.
-- When shared, the address appears on the Applicants page (Email contact) and in decision emails. When not shared, the other side sees "Contact email not shared" or "hasn't shared a contact email".
+- On applications under review or approved, the organization can see a volunteer's shared email on Applicants, and the volunteer can see the organization's shared email on My Projects. A contact email is optional for both sides.
+- A shared email can appear in application notifications. If an application is not selected, neither side can see the other's contact email on its application page.
 
 ## Volunteer walkthrough
 
@@ -78,11 +77,11 @@ Applications are grouped into three sections:
 | --- | --- | --- |
 | Applications under review | Under review | Waiting for the organization to decide. |
 | Current projects | Approved | The organization approved you. |
-| Not selected | Not selected | The organization chose other applicants. |
+| Not selected | Not selected | The organization decided not to move forward with your application. |
 
-Each card shows Application progress. Choose Show timeline to see each step with its date, a link to the project page while it is still open, and Open conversation if one exists.
+Each card shows Application progress. Choose Show timeline to see saved steps and any available dates, a link to the project page while it is still open, and Open conversation if one exists. Decision history, including reversals, needs the milestone service (issue #96).
 
-You get an email at your login email when an application is approved or not selected. An approval email includes the organization's contact email only if the organization shares it.
+When notification delivery is configured, the platform sends the decision to your login email. An approval email includes the organization's contact email only if the organization shares it.
 
 ### 6. Message the organization
 Page: Messages (`/messages`).
@@ -105,7 +104,7 @@ Page: Settings (`/nonprofit/settings`).
 Page: Settings, Contact Preferences section.
 
 1. Optionally enter a Contact Email. This is separate from your login email.
-2. Tick "Share my contact email with applicants" only if you want volunteers who apply to your projects to see it. It stays off unless you turn it on.
+2. Tick "Share my contact email with applicants" only if you want volunteers with an application under review or approved to see it. It stays off unless you turn it on.
 3. Choose Save Changes.
 
 ### 3. Create and publish a project
@@ -141,7 +140,7 @@ Page: Applicants.
 2. Approve asks you to confirm before it is saved. Reject is saved straight away.
 3. A message confirms the saved decision, for example "Decision saved for Jane Doe: Approved."
 
-The volunteer gets an email about either decision. An approval email includes your shared contact email if you share one.
+When notification delivery is configured, the platform emails the volunteer about either decision. An approval email includes your contact email if you share one.
 
 ### 6. Message a volunteer
 Page: Messages (`/messages`), or the Applicants page.
@@ -158,10 +157,10 @@ You can message before you decide. Email applicant on the Applicants page sends 
 | Volunteer sees status on My Projects | Yes | Yes, in Current projects | Yes |
 | Volunteer and organization can send messages | Yes | Yes | No, read-only |
 | Organization can read answers and download the resume | Yes | Yes | Yes |
-| Organization sees the volunteer's contact email | Only if shared | Only if shared | Only if shared |
-| Volunteer gets a decision email | No | Yes | Yes |
+| Each side sees the other's contact email on the application page | Only if shared | Only if shared | No |
+| Platform sends a decision email when delivery is configured | No | Yes | Yes |
 
-Approval is not needed to talk. Its main effects are moving the project to Current projects for the volunteer and sending the approval email.
+Approval moves the project to Current projects for the volunteer and triggers an approval email when notification delivery is configured. Both sides can talk while the application is under review.
 
 ## Optional and unavailable features
 
@@ -170,7 +169,7 @@ Approval is not needed to talk. Its main effects are moving the project to Curre
 | Contact email and sharing | Optional, off by default for both roles. |
 | Resume on profile | Optional. A resume file is required on each application form. |
 | Interests | Optional. Needed only for Use my interests on Browse Projects. |
-| Message notifications in the browser | Optional, per device. Turn on with Enable notifications on Messages. Needs browser permission and may not be offered in every browser. |
+| Message notifications in the browser | Optional, per device. When push is configured, use Enable notifications on Messages and grant browser permission. Availability varies by browser. |
 | Email for new platform messages | Not available yet (issue #65). Check Messages, or turn on browser notifications. |
 | Replying to messages by email | Not supported. Reply on the platform. |
 | Help assistant | On `/help`. Its answers are a guide, not a record of your account. |
