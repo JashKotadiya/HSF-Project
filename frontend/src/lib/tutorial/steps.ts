@@ -1,11 +1,12 @@
 import type { AppRole } from "@/lib/roles";
 
 /**
- * Guided tour content (issue #99).
+ * Guided tour content (issues #98 and #99).
  *
- * DRAFT TEXT: this wording has not been through the approval step described in #98.
- * It is kept in this one file on purpose, so approved text can replace it without
- * touching any tour code. Write it plainly, with no emojis and no em dashes.
+ * The reviewed wording, the full walkthroughs behind it and the review checklist live in
+ * docs/tutorial-content.md. Change the text there and here together. It is kept in this
+ * one file on purpose, so wording can change without touching any tour code. Write it
+ * plainly, with no emojis and no em dashes.
  *
  * Change TOUR_VERSION when the tour changes enough that people who already finished
  * or skipped it should be offered it again. Saved progress is scoped to the account
@@ -52,7 +53,7 @@ const VOLUNTEER_STEPS: TourStep[] = [
   {
     id: "volunteer-contact",
     title: "Contact sharing is optional",
-    body: "You can add a contact email and choose whether to share it. Sharing is off by default. Your login email stays private and is only used to send you notifications.",
+    body: "You can add a contact email and choose whether organizations reviewing your applications can see it. Sharing is off by default. Your login email stays private and is only used to send you notifications.",
     path: "/volunteer/profile",
     target: "#volunteer-contact-email",
     where: { label: "My Profile", href: "/volunteer/profile" },
@@ -68,7 +69,7 @@ const VOLUNTEER_STEPS: TourStep[] = [
   {
     id: "volunteer-apply",
     title: "Open a project and apply",
-    body: "Open a project to read its details, then choose Apply. You enter your name, answer a few questions and upload your resume (PDF, DOC or DOCX). Nothing is sent until you submit the form yourself.",
+    body: "Open a project to read its details, then choose Apply now. You enter your name, answer a few questions and upload your resume (PDF, DOC or DOCX). Nothing is sent until you submit the form yourself.",
     path: "/projects",
     target: 'a[href^="/projects/"]',
     where: { label: "Browse Projects", href: "/projects" },
@@ -76,7 +77,7 @@ const VOLUNTEER_STEPS: TourStep[] = [
   {
     id: "volunteer-track",
     title: "Track your applications",
-    body: "A new application is under review. When an organization approves it, the project moves to Current projects and you receive an email.",
+    body: "A new application shows as Under review. You get an email when the organization decides. Approved projects move to Current projects. Choose Show timeline on a card to see each step so far.",
     path: "/volunteer/projects",
     target: 'nav a[href="/volunteer/projects"]',
     where: { label: "My Projects", href: "/volunteer/projects" },
@@ -84,7 +85,7 @@ const VOLUNTEER_STEPS: TourStep[] = [
   {
     id: "volunteer-messages",
     title: "Message the organization",
-    body: "Use Messages to talk with an organization about an application. Conversations for rejected applications are read-only.",
+    body: "Open Messages and choose New message, then pick an application. You can message while an application is under review, so you do not need to wait for approval. Conversations for applications that were not selected are read-only.",
     target: 'nav a[href="/messages"]',
     where: { label: "Messages", href: "/messages" },
   },
@@ -100,7 +101,7 @@ const ORGANIZATION_STEPS: TourStep[] = [
   {
     id: "organization-settings",
     title: "Describe your organization",
-    body: "Add your organization's name, mission and description. Volunteers see this information. Choose Save Changes to keep it.",
+    body: "Add your organization's name, mission and description. Volunteers see them on your project pages. Choose Save Changes to keep them.",
     path: "/nonprofit/settings",
     target: "#organization-name",
     where: { label: "Settings", href: "/nonprofit/settings" },
@@ -108,7 +109,7 @@ const ORGANIZATION_STEPS: TourStep[] = [
   {
     id: "organization-contact",
     title: "Contact sharing is optional",
-    body: "You can add a contact email and choose whether to share it with volunteers. Sharing is off by default. Your login email stays private and is only used to send you notifications.",
+    body: "You can add a contact email and choose whether volunteers who apply to your projects can see it. Sharing is off by default. Your login email stays private and is only used to send you notifications.",
     path: "/nonprofit/settings",
     target: "#contact-email",
     where: { label: "Settings", href: "/nonprofit/settings" },
@@ -116,7 +117,7 @@ const ORGANIZATION_STEPS: TourStep[] = [
   {
     id: "organization-projects",
     title: "Create a project",
-    body: "Create a project and publish it so it becomes Active. Only Active projects accept applications. Drafts stay private until you publish them.",
+    body: "Choose Create Project, fill in the details, set Status to Active and choose Save Project. Only Active projects appear to volunteers and accept applications. Drafts stay private until you make them Active.",
     path: "/nonprofit/dashboard",
     target: 'a[href="/nonprofit/dashboard/edit/new"]',
     where: { label: "My Projects", href: "/nonprofit/dashboard" },
@@ -132,7 +133,7 @@ const ORGANIZATION_STEPS: TourStep[] = [
   {
     id: "organization-decision",
     title: "Approve or reject",
-    body: "Select an applicant in this list to read their answers, then choose Approve or Reject. You are asked to confirm before an approval is saved. The tour never makes a decision for you.",
+    body: "Select an applicant in this list to read their answers and resume, then choose Approve or Reject. You are asked to confirm before an approval is saved, and the volunteer gets an email about either decision. The tour never makes a decision for you.",
     path: "/nonprofit/dashboard/applicants",
     target: "main aside ul li button",
     where: { label: "Applicants", href: "/nonprofit/dashboard/applicants" },
@@ -140,7 +141,7 @@ const ORGANIZATION_STEPS: TourStep[] = [
   {
     id: "organization-messages",
     title: "Message a volunteer",
-    body: "Use Messages to talk with a volunteer about an application. You can also use Email applicant on the Applicants page.",
+    body: "Open Messages and choose New message, then pick an applicant. You can message before you decide. Email applicant on the Applicants page sends a one-time email instead.",
     target: 'nav a[href="/messages"]',
     where: { label: "Messages", href: "/messages" },
   },
