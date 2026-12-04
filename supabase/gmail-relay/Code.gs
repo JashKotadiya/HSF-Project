@@ -61,12 +61,17 @@ function doPost(e) {
     if (!html.trim() || html.length > LIMITS.html) return reply_({ ok: false, error: 'invalid html' });
     if (!name || name.length > LIMITS.name || /[\r\n]/.test(name)) return reply_({ ok: false, error: 'invalid name' });
 
-    if (MailApp.getRemainingDailyQuota() < 1) return reply_({ ok: false, error: 'daily email limit reached' });
+    var quota = MailApp.getRemainingDailyQuota();
+    if (quota < 1) return reply_({ ok: false, error: 'daily email limit reached' });
 
-    var message = { to: to, subject: subject, htmlBody: html, name: name };
+    // Supply the plain-text body required by MailApp alongside the HTML versions of our templates.
+    var body = html.replace(/<(?:br\s*\/?|\/p|hr\s*\/?)>/gi, '\n')
+      .replace(/<[^>]*>/g, '')
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim();
+    var message = { to: to, subject: subject, body: body || subject, htmlBody: html, name: name };
     if (replyTo) message.replyTo = replyTo;
     MailApp.sendEmail(message);
-    return reply_({ ok: true, remaining: MailApp.getRemainingDailyQuota() });
+    return reply_({ ok: true, remaining: quota - 1 });
   } catch (err) {
     // Shown to the Edge Function (which only logs it); never includes the secret.
     return reply_({ ok: false, error: 'send failed: ' + (err && err.message ? err.message : String(err)) });

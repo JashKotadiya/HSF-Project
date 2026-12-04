@@ -28,6 +28,7 @@ function load({ secret = SECRET, quota = 100, sendError } = {}) {
     MailApp: {
       getRemainingDailyQuota: () => remaining,
       sendEmail: message => {
+        assert.ok(message.body, 'MailApp requires a plain-text body');
         if (sendError) throw new Error(sendError);
         sent.push(JSON.parse(JSON.stringify(message))); // copied out of the sandbox
         remaining--;
@@ -60,11 +61,13 @@ const valid = (overrides = {}) => ({
 
 test('a valid request sends one email and reports the remaining quota', () => {
   const relay = load({ quota: 100 });
-  assert.deepEqual(relay.post(valid({ reply_to: 'team@helping.example.test' })), { ok: true, remaining: 99 });
+  const html = '<p>Hi there</p><p>Research &amp; planning<br>Bring the &lt;draft&gt;</p>';
+  assert.deepEqual(relay.post(valid({ html, reply_to: 'team@helping.example.test' })), { ok: true, remaining: 99 });
   assert.deepEqual(relay.sent, [{
     to: 'volunteer@example.test',
     subject: 'An update on your application',
-    htmlBody: '<p>Hi there</p>',
+    body: 'Hi there\nResearch & planning\nBring the <draft>',
+    htmlBody: html,
     name: 'HSF',
     replyTo: 'team@helping.example.test',
   }]);
