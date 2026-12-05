@@ -9,7 +9,7 @@
     "lint": "eslint",
     "test:auth": "node --test tests/auth-login.test.mjs tests/auth-portal.test.mjs",
     "test:applications": "node --test tests/project-status.test.mjs tests/applicant-decisions.test.mjs tests/project-discovery.test.mjs tests/interest-preferences.test.mjs tests/project-cause.test.mjs tests/email-applicant.test.mjs tests/help-assistant-ui.test.mjs tests/application-progress.test.mjs",
-    "test:functions": "node --test tests/match-emails.test.mjs tests/custom-email.test.mjs tests/message-push.test.mjs tests/help-assistant.test.mjs",
+    "test:functions": "node --test tests/match-emails.test.mjs tests/custom-email.test.mjs tests/message-push.test.mjs tests/help-assistant.test.mjs tests/email-provider.test.mjs tests/status-email.test.mjs tests/gmail-relay.test.mjs",
     "test:messaging": "node --test tests/messaging.test.mjs tests/messaging-entry-points.test.mjs tests/message-recipients.test.mjs tests/push-notifications.test.mjs",
     "test:tutorial": "node --test tests/tutorial-logic.test.mjs tests/tutorial-ui.test.mjs",
     "help:eval": "node scripts/help-eval.mjs"

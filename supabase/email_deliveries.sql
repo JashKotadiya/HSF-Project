@@ -1,7 +1,8 @@
 -- Run in Supabase → SQL Editor. Safe to re-run.
 -- Delivery tracking for notification emails (issue #72).
 --
--- Each email the match-email function sends is tracked on its own, per application:
+-- Each notification email (from send-match-emails and send-status-email) is tracked on
+-- its own, per application:
 --   * a row is created when the function claims the email, so two requests cannot both send it;
 --   * sent_at is filled in once the email has gone out;
 --   * a claim that was never completed (the function crashed or timed out) can be taken over
@@ -15,7 +16,19 @@ create table if not exists public.email_deliveries (
   sent_at timestamptz,
   primary key (application_id, kind),
   constraint email_deliveries_kind_check check (
-    kind in ('new_application_organization', 'new_application_volunteer', 'match_volunteer', 'match_organization')
+    kind in (
+      'new_application_organization', 'new_application_volunteer', 'match_volunteer', 'match_organization',
+      'status_received', 'status_viewed', 'status_rejected'
+    )
+  )
+);
+
+-- Databases set up before the status emails were tracked still have the shorter list.
+alter table public.email_deliveries drop constraint if exists email_deliveries_kind_check;
+alter table public.email_deliveries add constraint email_deliveries_kind_check check (
+  kind in (
+    'new_application_organization', 'new_application_volunteer', 'match_volunteer', 'match_organization',
+    'status_received', 'status_viewed', 'status_rejected'
   )
 );
 

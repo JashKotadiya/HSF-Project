@@ -10,44 +10,70 @@ const functionsDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..
 const jsonResponse = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
 
+const compile = file => ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
+}).outputText;
+
 // Runs a Supabase Edge Function's real source (supabase/functions/<name>/index.ts)
 // without Deno: Deno.env and Deno.serve are supplied here, and its Supabase client
-// is the real JavaScript client pointed at the mocked HTTP `fetch`. Returns the
-// request handler the function registers with Deno.serve.
+// is the real JavaScript client pointed at the mocked HTTP `fetch`. Relative imports
+// (such as ../_shared/email.ts) are loaded the same way, fresh for each call, so
+// every test gets its own environment. Returns the request handler the function
+// registers with Deno.serve.
 export function loadFunction(name, { env, fetch }) {
-  const compiled = ts.transpileModule(fs.readFileSync(path.join(functionsDir, name, 'index.ts'), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
-  }).outputText;
-
   let handler;
-  vm.runInNewContext(compiled, {
-    exports: {}, console, Response, Request, Headers, URL, TextEncoder, AbortController, setTimeout, clearTimeout, fetch,
+  const context = vm.createContext({
+    console, Response, Request, Headers, URL, TextEncoder, AbortController, setTimeout, clearTimeout, fetch,
     Deno: { env: { get: key => env[key] }, serve: fn => { handler = fn; } },
-    require(id) {
-      if (id === 'npm:@supabase/supabase-js@2') {
-        return {
-          createClient: (url, key) => createClient(url, key, {
-            auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-            global: { fetch },
-          }),
-        };
-      }
-      throw new Error(`Unexpected import: ${id}`);
-    },
-  }, { filename: `${name}/index.ts` });
+  });
+  const modules = new Map();
 
+  function load(file) {
+    if (modules.has(file)) return modules.get(file).exports;
+    const loaded = { exports: {} };
+    modules.set(file, loaded);
+    const run = vm.runInContext(`(function (exports, require, module) {${compile(file)}\n})`, context, { filename: file });
+    run(loaded.exports, id => requireFrom(path.dirname(file), id), loaded);
+    return loaded.exports;
+  }
+
+  function requireFrom(dir, id) {
+    if (id === 'npm:@supabase/supabase-js@2') {
+      return {
+        createClient: (url, key) => createClient(url, key, {
+          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+          global: { fetch },
+        }),
+      };
+    }
+    if (id.startsWith('./') || id.startsWith('../')) {
+      const file = path.resolve(dir, id);
+      if (!file.startsWith(functionsDir + path.sep)) throw new Error(`Import outside supabase/functions: ${id}`);
+      return load(file);
+    }
+    throw new Error(`Unexpected import: ${id}`);
+  }
+
+  load(path.join(functionsDir, name, 'index.ts'));
   if (!handler) throw new Error(`${name} did not call Deno.serve`);
   return handler;
 }
 
+// Where tests point EMAIL_PROVIDER=gmail. Like the real Apps Script web app, the fake
+// relay answers HTTP 200 and reports success or failure in its JSON body.
+export const RELAY_URL = 'https://script.google.com/macros/s/test-relay/exec';
+export const RELAY_SECRET = 'test-relay-secret';
+const EMAIL_HOSTS = new Set(['api.resend.com', new URL(RELAY_URL).hostname]);
+
 // In-memory stand-in for the three services the functions talk to over HTTP:
-// the database REST API, the Auth admin API, and the email provider. It records
+// the database REST API, the Auth admin API, and the email providers (Resend and
+// the Gmail relay). It records
 // every request, so tests can also prove that something was NOT contacted.
 
 // What identifies a row, for inserts that must not create a duplicate.
 const PRIMARY_KEYS = { email_deliveries: ['application_id', 'kind'] };
 
-export function createBackend({ tables = {}, users = {}, sessions = {}, emailFailures = [], failEmailsTo = new Set(), authFailures = [], tableFailures = [], externals = {}, rpc = {}, rpcFailures = [], beforeRequest, onChange } = {}) {
+export function createBackend({ tables = {}, users = {}, sessions = {}, emailFailures = [], failEmailsTo = new Set(), relayReply, authFailures = [], tableFailures = [], externals = {}, rpc = {}, rpcFailures = [], beforeRequest, onChange } = {}) {
   const rows = Object.fromEntries(Object.entries(tables).map(([name, list]) => [name, structuredClone(list)]));
   const requests = [], emails = [], writes = [], external = [], rpcCalls = [];
   let emailAttempts = 0;
@@ -75,8 +101,16 @@ export function createBackend({ tables = {}, users = {}, sessions = {}, emailFai
     if (url.hostname === 'api.resend.com') {
       const attempt = emailAttempts++;
       if (emailFailures.includes(attempt) || failEmailsTo.has(body.to)) return jsonResponse({ message: 'provider down' }, 500);
-      emails.push({ ...body, headers });
+      emails.push({ ...body, headers, provider: 'resend' });
       return jsonResponse({ id: `email-${emails.length}` });
+    }
+    if (url.href === RELAY_URL) {
+      const attempt = emailAttempts++;
+      if (relayReply) return relayReply(body);
+      if (body.secret !== RELAY_SECRET) return jsonResponse({ ok: false, error: 'unauthorized' });
+      if (emailFailures.includes(attempt) || failEmailsTo.has(body.to)) return jsonResponse({ ok: false, error: 'daily email limit reached' });
+      emails.push({ ...body, headers, provider: 'gmail' });
+      return jsonResponse({ ok: true });
     }
 
     // Other services the function calls by hostname (for example an AI provider).
@@ -162,7 +196,7 @@ export function createBackend({ tables = {}, users = {}, sessions = {}, emailFai
     fetch, requests, emails, writes, external, rpcCalls,
     emailAttempts: () => emailAttempts,
     rows: name => rows[name],
-    // Calls that reached the database or Auth (the email provider is tracked separately).
-    reads: () => requests.filter(request => request.url.hostname !== 'api.resend.com'),
+    // Calls that reached the database or Auth (email providers are tracked separately).
+    reads: () => requests.filter(request => !EMAIL_HOSTS.has(request.url.hostname)),
   };
 }
