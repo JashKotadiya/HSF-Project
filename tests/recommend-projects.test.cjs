@@ -316,8 +316,19 @@ test('legacy comma-separated profile skills score the same as JSON arrays (#114)
   });
 });
 
-test('recommendations omit Active projects the caller cannot read (#113)', async (t) => {
+test('recommendations and peer boosts omit Active projects the caller cannot read (#113, #126)', async (t) => {
   const db = await fixture(t, { restrictPosts: true });
+  await db.exec(`
+    alter table public.applications enable row level security;
+    create policy own_applications on public.applications for select to authenticated
+      using (volunteer_id = (select auth.uid()));
+  `);
+  for (const peer of [peerA, peerB, peerC]) {
+    await db.query(`
+      insert into public.applications (project_id, volunteer_id, status) values
+        ('restricted-active', $1, 'approved'), ('edu-peer', $1, 'approved')
+    `, [peer]);
+  }
   await asUser(db, volunteer, async () => {
     await db.query(`select * from public.save_my_interests(array['Education'])`);
 
@@ -336,5 +347,13 @@ test('recommendations omit Active projects the caller cannot read (#113)', async
     ).rows;
     assert.ok(rows.some((row) => row.id === 'edu-react'));
     assert.ok(!rows.some((row) => row.id === 'restricted-active'));
+
+    const boosts = (await db.query('select project_id from public.recommendation_peer_boosts()')).rows;
+    assert.deepEqual(boosts, [{ project_id: 'edu-peer' }]);
+    const permissions = (await db.query(`select
+      has_schema_privilege(current_user, 'hsf_recommendations', 'usage') as internal_schema,
+      pg_has_role(current_user, 'hsf_recommendation_reader', 'member') as reader_role`
+    )).rows[0];
+    assert.deepEqual(permissions, { internal_schema: false, reader_role: false });
   });
 });

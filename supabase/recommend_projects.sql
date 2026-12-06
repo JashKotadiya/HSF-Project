@@ -153,13 +153,26 @@ $$;
 revoke all on function public.get_my_recommendation_signals() from public, anon;
 grant execute on function public.get_my_recommendation_signals() to authenticated;
 
--- Privileged peer aggregation only (#113 / #126). Returns project ids that already
--- meet the private cohort minimum — never raw counts, peer identities, bios,
--- resumes, or contact fields. Matching inputs come from the caller's saved
--- profile and interests, not from caller-supplied arguments.
 drop function if exists public.recommendation_peer_counts(text[]);
 
-create or replace function public.recommendation_peer_boosts()
+-- Give the public wrapper a non-login owner which uses authenticated RLS policies.
+-- The elevated aggregation is separately callable only by this role.
+do $$
+begin
+  if not exists (select 1 from pg_catalog.pg_roles where rolname = 'hsf_recommendation_reader') then
+    create role hsf_recommendation_reader nologin;
+  end if;
+end;
+$$;
+grant authenticated to hsf_recommendation_reader with inherit true, set false;
+grant hsf_recommendation_reader to current_user with inherit true, set true;
+
+create schema if not exists hsf_recommendations;
+revoke all on schema hsf_recommendations from public, anon, authenticated;
+grant usage on schema hsf_recommendations to hsf_recommendation_reader;
+
+-- Aggregate from saved profile inputs. The result never includes counts or peer details.
+create or replace function hsf_recommendations.peer_candidates()
 returns table (
   project_id text
 )
@@ -202,30 +215,43 @@ begin
         )
         or public.skill_jaccard(v_skills, public.project_skill_labels(peer.technical_skills)) >= c_peer_jaccard
       )
-  ),
-  peer_counts as (
-    select
-      a.project_id::text as project_id,
-      count(distinct a.volunteer_id)::integer as similar_approved_count
-    from public.applications a
-    join similar_volunteers sv on sv.peer_id = a.volunteer_id
-    where a.status = 'approved'
-    group by a.project_id::text
   )
-  select pc.project_id
-  from peer_counts pc
-  join public.posts p on p.id::text = pc.project_id
-  where pc.similar_approved_count >= c_min_peer_cohort
-    and lower(p.status) = 'active'
+  select a.project_id::text
+  from public.applications a
+  join similar_volunteers sv on sv.peer_id = a.volunteer_id
+  where a.status = 'approved'
+  group by a.project_id::text
+  having count(distinct a.volunteer_id) >= c_min_peer_cohort;
+end;
+$$;
+revoke all on function hsf_recommendations.peer_candidates() from public, anon, authenticated;
+grant execute on function hsf_recommendations.peer_candidates() to hsf_recommendation_reader;
+
+-- The role inherits authenticated policies while auth.uid() retains the caller's identity.
+-- Neither of the elevated peer reads participates in the posts visibility check.
+create or replace function public.recommendation_peer_boosts()
+returns table (project_id text)
+language sql
+stable
+security definer
+set search_path = ''
+set row_security = on
+as $$
+  select p.id::text
+  from public.posts p
+  join hsf_recommendations.peer_candidates() peer on peer.project_id = p.id::text
+  where lower(p.status) = 'active'
     and not exists (
       select 1
       from public.applications mine
-      where mine.volunteer_id = v_uid
-        and mine.project_id::text = pc.project_id
+      where mine.volunteer_id = (select auth.uid())
+        and mine.project_id::text = p.id::text
     );
-end;
 $$;
 
+grant create on schema public to hsf_recommendation_reader;
+alter function public.recommendation_peer_boosts() owner to hsf_recommendation_reader;
+revoke create on schema public from hsf_recommendation_reader;
 revoke all on function public.recommendation_peer_boosts() from public, anon;
 grant execute on function public.recommendation_peer_boosts() to authenticated;
 

@@ -47,13 +47,30 @@ export function mount(t, filename, options) {
       if (!previous || deps.some((value, i) => !Object.is(value, previous[i]))) effects.push(() => { cleanups[slot]?.(); cleanups[slot] = fn(); });
       hooks[slot] = deps;
     },
+    useCallback(fn, deps) {
+      const slot = hookIndex++, previous = hooks[slot];
+      if (!previous || deps.some((value, i) => !Object.is(value, previous.deps[i]))) hooks[slot] = { fn, deps };
+      return hooks[slot].fn;
+    },
     useMemo(fn, deps) {
       const slot = hookIndex++, previous = hooks[slot];
       if (!previous || deps.some((value, i) => !Object.is(value, previous.deps[i]))) hooks[slot] = { value: fn(), deps };
       return hooks[slot].value;
     },
   };
-  const jsx = (type, props) => typeof type === 'function' ? type(props) : { type, props };
+  const jsx = (type, props) => {
+    if (typeof type === 'function') return type(props);
+    // Give each element that has a ref a stable stand-in, so focus() can be observed.
+    if (props?.ref && typeof props.ref === 'object') {
+      const existing = props.ref.current;
+      if (existing?.type === type) existing.props = props;
+      else props.ref.current = {
+        type, props,
+        focus(focusOptions) { this.focusOptions = focusOptions; if (options.document) options.document.activeElement = this; },
+      };
+    }
+    return { type, props };
+  };
   function load(relative) {
     if (modules.has(relative)) return modules.get(relative);
     const compiled = ts.transpileModule(fs.readFileSync(path.join(source, relative), 'utf8'), {
@@ -62,7 +79,9 @@ export function mount(t, filename, options) {
     const exported = {};
     vm.runInNewContext(compiled, {
       exports: exported, console, Error, Date,
+      document: options.document,
       window: {
+        ...options.windowExtras,
         confirm(message) { confirmations.push(message); return options.confirm?.(message) ?? true; },
         addEventListener(name, fn) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn); },
         removeEventListener(name, fn) { listeners.get(name)?.delete(fn); },
@@ -79,6 +98,7 @@ export function mount(t, filename, options) {
         if (id === 'next/link') return { __esModule: true, default: 'Link' };
         if (id === 'next/navigation') return {
           useSearchParams: () => new URLSearchParams(),
+          usePathname: () => options.pathname?.() ?? '/',
           useRouter: () => options.router ?? { push() {} },
           useParams: () => options.params ?? {},
         };
@@ -124,6 +144,8 @@ export function mount(t, filename, options) {
   return { render, settle, all, find, text, button, requests, confirmations,
     setAuth(value) { auth = value; render(); },
     focus() { listeners.get('focus')?.forEach(fn => fn()); },
+    fire(name, event) { listeners.get(name)?.forEach(fn => fn(event)); },
+    listenerCount(name) { return listeners.get(name)?.size ?? 0; },
     click(label) { const element = button(label); if (!element || element.props.disabled) throw new Error(`Unavailable button: ${label}`); return element.props.onClick(); },
   };
 }

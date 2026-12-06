@@ -47,10 +47,10 @@ Reasons are honest: peer wording appears only when `peer_score > 0`.
 
 - `get_my_recommendation_signals()` — caller's own interests, skills, and application counts (#93); uses caller permissions
 - `recommend_projects(p_limit, p_offset)` — ranked rows with scores and reasons (#94 / #109); uses caller permissions for project eligibility so RLS matches ordinary discovery (#113)
-- `recommendation_peer_boosts()` — privileged helper that returns only project ids already at the private cohort minimum; never raw counts or peer identities (#126)
+- `recommendation_peer_boosts()` returns IDs only for visible, eligible projects at the private cohort minimum. Its non-login owner uses authenticated project policies. The peer calculation runs in a private schema and exposes only thresholded IDs to that owner (#126).
 
 Ordinary `search_projects` browsing stays independent.
 
 ## Apply
 
-Run [`supabase/recommend_projects.sql`](../supabase/recommend_projects.sql) in the Supabase SQL Editor after `interests.sql` and `applications` / `posts` exist.
+Run [`supabase/recommend_projects.sql`](../supabase/recommend_projects.sql) as the database admin in the Supabase SQL Editor after `interests.sql` and `applications` / `posts` exist. The script creates a non-login role for the peer visibility check and a private schema for the peer calculation.
