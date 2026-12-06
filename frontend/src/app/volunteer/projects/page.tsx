@@ -11,13 +11,17 @@ import type { Project } from "@/lib/projects";
 import { APPLICATION_STATUS_UPDATED } from "@/lib/applicationUpdates";
 import { buildProgress, fetchMilestones, type MilestoneEvent } from "@/lib/applicationProgress";
 import { messagingAPI } from "@/lib/messaging";
-import ApplicationProgress, { type ConversationState } from "@/components/applications/ApplicationProgress";
+import ApplicationProgress, { type ConversationState, type ProjectState } from "@/components/applications/ApplicationProgress";
 
 type MyApplication = Pick<Application, "id" | "project_id" | "status" | "created_at"> & {
   viewed_at?: string | null;
   project?: Pick<Project, "id" | "title" | "organization_name" | "location" | "status">;
+  /** "failed" means the project read failed, not that the project is gone. */
+  projectState: ProjectState;
   sharedContactEmail?: string | null;
 };
+
+type ApplicationRow = Omit<MyApplication, "project" | "projectState" | "sharedContactEmail">;
 
 type Loaded = {
   userId: string;
@@ -64,7 +68,7 @@ export default function VolunteerProjectsPage() {
         if (!current()) return;
         if (appsError) throw new Error(appsError.message);
 
-        const rows = (apps ?? []) as MyApplication[];
+        const rows = (apps ?? []) as ApplicationRow[];
         const projectIds = [...new Set(rows.map((a) => a.project_id))];
         const [{ data: projects, error: projectsError }, contactEntries, history, conversations] = await Promise.all([
           projectIds.length
@@ -95,18 +99,27 @@ export default function VolunteerProjectsPage() {
         const byId = new Map(((projects ?? []) as NonNullable<MyApplication["project"]>[]).map((p) => [p.id, p] as const));
         const contacts = new Map<string, string | null>(contactEntries.map(([id, email]) => [id, email ?? null] as const));
         const contactError = contactEntries.find(([, , message]) => message)?.[2] ?? null;
-        setLoaded({
-          userId,
-          applications: rows.map((a) => ({
-            ...a,
-            project: byId.get(a.project_id),
-            sharedContactEmail: contacts.get(a.id) ?? null,
-          })),
-          milestones: history.milestones,
-          historyFailed: history.failed,
-          projectDetailsFailed: Boolean(projectsError),
-          conversationIds: conversations,
-          contactError,
+        setLoaded((previous) => {
+          // A failed project read keeps the details from the last successful
+          // load for this account instead of treating the projects as gone.
+          const known = new Map(
+            previous?.userId === userId
+              ? previous.applications.flatMap((a) => (a.project ? [[a.project_id, a.project] as const] : []))
+              : []
+          );
+          return {
+            userId,
+            applications: rows.map((a) => {
+              const project = projectsError ? known.get(a.project_id) : byId.get(a.project_id);
+              const projectState: ProjectState = project ? "loaded" : projectsError ? "failed" : "missing";
+              return { ...a, project, projectState, sharedContactEmail: contacts.get(a.id) ?? null };
+            }),
+            milestones: history.milestones,
+            historyFailed: history.failed,
+            projectDetailsFailed: Boolean(projectsError),
+            conversationIds: conversations,
+            contactError,
+          };
         });
         setFailure(null);
       } catch (loadError) {
@@ -206,7 +219,9 @@ export default function VolunteerProjectsPage() {
         {view?.projectDetailsFailed && (
           <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
             <p className="min-w-0 flex-1 basis-60">
-              Couldn&apos;t load project details. You can still see your application progress.
+              {applications.some((a) => a.projectState === "failed")
+                ? "Couldn't load project details. You can still see your application progress."
+                : "Couldn't refresh project details, so they're from the last successful load."}
             </p>
             <button type="button" onClick={retry} className="application-action application-action-secondary">Try again</button>
           </div>
@@ -260,6 +275,7 @@ export default function VolunteerProjectsPage() {
                         conversation={!view?.conversationIds ? "unknown" : view.conversationIds.includes(app.id) ? "exists" : "none"}
                         expanded={openIds.includes(app.id)}
                         onToggle={() => toggle(app.id)}
+                        onRetry={retry}
                       />
                     ))}
                   </div>
@@ -279,12 +295,14 @@ function ApplicationCard({
   conversation,
   expanded,
   onToggle,
+  onRetry,
 }: {
   app: MyApplication;
   milestones: MilestoneEvent[] | null;
   conversation: ConversationState;
   expanded: boolean;
   onToggle: () => void;
+  onRetry: () => void;
 }) {
   const project = app.project;
   const isOpen = project?.status === "Active";
@@ -299,7 +317,7 @@ function ApplicationCard({
           <StatusBadge status={app.status} />
         </div>
         <h3 className="mb-2 text-xl font-bold text-[#092130] line-clamp-2">
-          {project?.title || "Project details unavailable"}
+          {project?.title || (app.projectState === "failed" ? "Project details couldn't load" : "Project no longer available")}
         </h3>
         <p className="text-xs text-[#64748B]">
           Applied {new Date(app.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
@@ -310,6 +328,7 @@ function ApplicationCard({
           applicationId={app.id}
           progress={buildProgress(app, milestones)}
           project={project}
+          projectState={app.projectState}
           conversation={conversation}
           expanded={expanded}
           onToggle={onToggle}
@@ -341,8 +360,13 @@ function ApplicationCard({
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] bg-[#F8FAFC] px-6 py-4">
         <span className="text-xs font-medium text-[#64748B]">
-          {project && (isOpen ? "Open project" : "Project closed")}
+          {project ? (isOpen ? "Open project" : "Project closed") : app.projectState === "failed" ? "Details didn't load" : "No longer available"}
         </span>
+        {app.projectState === "failed" && (
+          <button type="button" onClick={onRetry} className="application-action application-action-secondary">
+            Reload project details
+          </button>
+        )}
         {project && isOpen && (
           <Link
             href={`/projects/${project.id}`}

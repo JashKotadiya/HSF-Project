@@ -30,6 +30,8 @@ The saved `status` is the source of truth for the current outcome. When the hist
 
 The page reloads this data when it opens, when the window regains focus, when the tab becomes visible again, when the status banner reports a saved update (`hsf:application-status-updated`), and on **Try again**. Results are tagged with the signed-in account, so switching accounts never shows another volunteer's applications. If a refresh fails, the last successfully loaded progress stays on screen with a retry notice.
 
+Project details (title, organization, location and whether the project is Active) are read separately. A project the read doesn't return is shown as no longer available. If the read itself fails, the card says the details couldn't load and offers **Reload project details**, and the page shows a retry notice; it never labels the project as removed. A failed refresh keeps the project details from the last successful load.
+
 ## Proposed #96 integration contract
 
 Expose an authenticated RPC named `list_my_application_milestones()` that returns rows of this shape:
