@@ -682,13 +682,19 @@ test('if giving up a claim fails after a failed send, the email is not repeated 
   assert.equal(sentTo(backend, 'volunteer@example.test'), 1);
 });
 
-test('if recording a sent email fails, the email is reported as an error but is never sent again', async () => {
-  const { backend, handler } = approvedSetup({ backend: { tableFailures: ['PATCH email_deliveries'] } });
+test('if recording an accepted email fails, a retry after the lease does not send it again', async () => {
+  const tableFailures = ['PATCH email_deliveries.sent_at'];
+  const { backend, handler } = approvedSetup({ backend: { tableFailures } });
   assert.equal((await call(handler, approval())).status, 500);
   assert.deepEqual(recipients(backend), LOGIN_ADDRESSES.slice().sort());
-  const before = backend.emails.length;
-  await call(handler, approval());
-  assert.equal(backend.emails.length, before, 'the unfinished claims are respected');
+  for (const row of backend.rows('email_deliveries')) {
+    assert.ok(row.dispatch_started_at);
+    assert.equal(row.sent_at, null);
+    row.claimed_at = minutesAgo(30);
+  }
+  tableFailures.length = 0;
+  assert.equal((await call(handler, approval())).status, 200);
+  assert.deepEqual(recipients(backend), LOGIN_ADDRESSES.slice().sort());
 });
 
 test('a failure of only the claim insert is still an error, not "already sent"', async () => {

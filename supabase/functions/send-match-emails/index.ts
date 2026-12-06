@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { esc, optionalEmailEnabled, sendEmail } from "../_shared/email.ts";
+import { esc, optionalEmailEnabled } from "../_shared/email.ts";
 import { createDeliveries, type Step } from "../_shared/deliveries.ts";
 
 const supabase = createClient(
@@ -115,37 +115,35 @@ async function notifyNewApplicant(app: Application) {
   const sent = await runDeliveries(app.id, [
     {
       kind: "new_application_organization",
-      send: async () => {
+      prepare: async () => {
         const c = await context();
         const link = `${SITE_URL}/nonprofit/dashboard/applicants?project=${c.post.id}`;
-        await sendEmail(
+        return [
           c.nonprofitEmail,
           `New applicant for ${c.post.title}`,
           `<p><b>${c.volName}</b> applied to <b>${c.project}</b>.</p>
            ${contactLine("The volunteer", c.volunteerContact)}
            <p><a href="${esc(link)}">Review the application</a></p>`,
           c.volunteerContact ?? undefined,
-        );
-        return true;
+        ];
       },
     },
     {
       kind: "new_application_volunteer",
-      send: async () => {
+      prepare: async () => {
         const c = await context();
-        if (!c.nonprofitContact) return false; // nothing shared, so nothing to send
-        await sendEmail(
+        if (!c.nonprofitContact) return null;
+        return [
           c.volunteerEmail,
           `Contact for your application to ${c.post.title}`,
           `<p>${c.orgName} shared a contact email for your application to <b>${c.project}</b>.</p>
            ${contactLine("The organization", c.nonprofitContact)}`,
           c.nonprofitContact,
-        );
-        return true;
+        ];
       },
     },
   ]);
-  return reply(sent > 0 ? "notified" : "already notified");
+  return reply(sent > 0 ? "notified" : "no new email");
 }
 
 // An application was approved: tell the volunteer, and pass along whatever contact
@@ -160,37 +158,35 @@ async function sendMatch(app: Application) {
   const steps: Step[] = [
     {
       kind: "match_volunteer",
-      send: async () => {
+      prepare: async () => {
         const c = await context();
-        await sendEmail(
+        return [
           c.volunteerEmail,
           `You're matched: ${c.post.title}`,
           `<p>Great news! ${c.orgName} approved your application for <b>${c.project}</b>.</p>
            ${contactLine("The organization", c.nonprofitContact)}`,
           c.nonprofitContact ?? undefined,
-        );
-        return true;
+        ];
       },
     },
   ];
   if (optionalEmailEnabled("match_confirmation")) {
     steps.push({
       kind: "match_organization",
-      send: async () => {
+      prepare: async () => {
         const c = await context();
-        await sendEmail(
+        return [
           c.nonprofitEmail,
           `Match confirmed: ${c.post.title}`,
           `<p>You approved ${c.volName} for <b>${c.project}</b>.</p>
            ${contactLine("The volunteer", c.volunteerContact)}`,
           c.volunteerContact ?? undefined,
-        );
-        return true;
+        ];
       },
     });
   }
   const sent = await runDeliveries(app.id, steps, stillApproved);
-  return reply(sent > 0 ? "sent" : "already sent");
+  return reply(sent > 0 ? "sent" : "no new email");
 }
 
 Deno.serve(async (req) => {

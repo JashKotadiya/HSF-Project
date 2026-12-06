@@ -162,12 +162,14 @@ for (const [name, reply] of [
   ['an HTTP error from Google', () => new Response('Not found', { status: 404 })],
   ['JSON without ok:true', () => Response.json({ sent: 'maybe' })],
 ]) {
-  test(`${name} is a failure, not a sent email`, async () => {
+  test(`${name} leaves the delivery unconfirmed`, async () => {
     const { backend, handler } = setup({ backend: { relayReply: reply } });
     const response = await call(handler, event('INSERT', application()));
     assert.equal(response.status, 500);
     assert.equal(await response.text(), 'error', 'no internal details are returned');
-    assert.equal(backend.rows('email_deliveries').length, 0);
+    const [claim] = backend.rows('email_deliveries');
+    assert.ok(claim.dispatch_started_at);
+    assert.equal(claim.sent_at, null);
   });
 }
 

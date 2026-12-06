@@ -85,32 +85,32 @@ test('without reply_to or name, no reply-to is set and the sender name is HSF', 
 test('a missing, wrong or partial secret sends nothing', () => {
   const relay = load();
   for (const secret of [undefined, '', 'wrong', SECRET.slice(0, -1), `${SECRET}x`, SECRET.toUpperCase()]) {
-    assert.deepEqual(relay.post(valid({ secret })), { ok: false, error: 'unauthorized' }, String(secret));
+    assert.deepEqual(relay.post(valid({ secret })), { ok: false, sent: false, error: 'unauthorized' }, String(secret));
   }
   assert.equal(relay.sent.length, 0);
 });
 
 test('before setup() has run, every request is refused', () => {
   const relay = load({ secret: null });
-  assert.deepEqual(relay.post(valid({ secret: '' })), { ok: false, error: 'not configured: run setup()' });
+  assert.deepEqual(relay.post(valid({ secret: '' })), { ok: false, sent: false, error: 'not configured: run setup()' });
   assert.equal(relay.sent.length, 0);
 });
 
 test('a body that is not a JSON object is rejected', () => {
   const relay = load();
   for (const body of ['', '{not json', 'null', '42']) {
-    assert.deepEqual(relay.post(body), { ok: false, error: 'invalid request' }, body);
+    assert.deepEqual(relay.post(body), { ok: false, sent: false, error: 'invalid request' }, body);
   }
-  assert.deepEqual(JSON.parse(relay.context.doPost(undefined).text), { ok: false, error: 'invalid request' });
+  assert.deepEqual(JSON.parse(relay.context.doPost(undefined).text), { ok: false, sent: false, error: 'invalid request' });
   assert.equal(relay.sent.length, 0);
 });
 
 test('only one plain recipient address is accepted', () => {
   const relay = load();
   for (const to of ['', 'not-an-email', 'a@example.test, b@example.test', 'a@example.test;b@example.test', 'Name <a@example.test>', 'a @example.test']) {
-    assert.deepEqual(relay.post(valid({ to })), { ok: false, error: 'invalid recipient' }, to);
+    assert.deepEqual(relay.post(valid({ to })), { ok: false, sent: false, error: 'invalid recipient' }, to);
   }
-  assert.deepEqual(relay.post(valid({ reply_to: 'nope' })), { ok: false, error: 'invalid reply_to' });
+  assert.deepEqual(relay.post(valid({ reply_to: 'nope' })), { ok: false, sent: false, error: 'invalid reply_to' });
   assert.equal(relay.sent.length, 0);
 });
 
@@ -129,7 +129,7 @@ test('empty, oversized or multi-line subjects, bodies and names are rejected', (
 test('when the daily limit is used up, nothing is sent and the caller is told why', () => {
   const relay = load({ quota: 1 });
   assert.equal(relay.post(valid()).ok, true);
-  assert.deepEqual(relay.post(valid()), { ok: false, error: 'daily email limit reached' });
+  assert.deepEqual(relay.post(valid()), { ok: false, sent: false, error: 'daily email limit reached' });
   assert.equal(relay.sent.length, 1);
 });
 

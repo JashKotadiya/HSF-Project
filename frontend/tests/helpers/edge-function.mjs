@@ -100,15 +100,17 @@ export function createBackend({ tables = {}, users = {}, sessions = {}, emailFai
 
     if (url.hostname === 'api.resend.com') {
       const attempt = emailAttempts++;
-      if (emailFailures.includes(attempt) || failEmailsTo.has(body.to)) return jsonResponse({ message: 'provider down' }, 500);
+      if (emailFailures.includes(attempt) || failEmailsTo.has(body.to)) return jsonResponse({ message: 'provider rate limit' }, 429);
       emails.push({ ...body, headers, provider: 'resend' });
       return jsonResponse({ id: `email-${emails.length}` });
     }
     if (url.href === RELAY_URL) {
       const attempt = emailAttempts++;
       if (relayReply) return relayReply(body);
-      if (body.secret !== RELAY_SECRET) return jsonResponse({ ok: false, error: 'unauthorized' });
-      if (emailFailures.includes(attempt) || failEmailsTo.has(body.to)) return jsonResponse({ ok: false, error: 'daily email limit reached' });
+      if (body.secret !== RELAY_SECRET) return jsonResponse({ ok: false, sent: false, error: 'unauthorized' });
+      if (emailFailures.includes(attempt) || failEmailsTo.has(body.to)) {
+        return jsonResponse({ ok: false, sent: false, error: 'daily email limit reached' });
+      }
       emails.push({ ...body, headers, provider: 'gmail' });
       return jsonResponse({ ok: true });
     }
@@ -145,8 +147,10 @@ export function createBackend({ tables = {}, users = {}, sessions = {}, emailFai
     }
 
     const table = url.pathname.match(/^\/rest\/v1\/([^/]+)$/)?.[1];
-    // A table can fail for every request ('email_deliveries') or for one kind ('DELETE email_deliveries').
-    if (table && (tableFailures.includes(table) || tableFailures.includes(`${method} ${table}`))) return jsonResponse({ message: `${table} unavailable` }, 500);
+    if (table && (tableFailures.includes(table) || tableFailures.includes(`${method} ${table}`)
+      || Object.keys(body ?? {}).some(column => tableFailures.includes(`${method} ${table}.${column}`)))) {
+      return jsonResponse({ message: `${table} unavailable` }, 500);
+    }
     if (table && rows[table]) {
       const found = rows[table].filter(row => matches(row, url.searchParams));
       const select = url.searchParams.get('select');

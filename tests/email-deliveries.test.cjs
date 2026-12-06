@@ -93,16 +93,26 @@ test('a table created with the older list of kinds is upgraded, keeping its rows
       )
     );
     INSERT INTO public.email_deliveries (application_id, kind, sent_at) VALUES ('${A3}', 'match_volunteer', now());
+    INSERT INTO public.email_deliveries (application_id, kind) VALUES ('${A3}', 'match_organization');
   `);
   await assert.rejects(db.query("INSERT INTO public.email_deliveries (application_id, kind) VALUES ($1, 'status_rejected')", [A3]));
 
   await db.exec(setupSql);
-  await db.exec(setupSql);
-
   await db.query("INSERT INTO public.email_deliveries (application_id, kind) VALUES ($1, 'status_rejected')", [A3]);
+  await db.exec(setupSql);
   assert.deepEqual(await kinds(db, A3), [
+    { kind: 'match_organization', sent: false },
     { kind: 'match_volunteer', sent: true },
     { kind: 'status_rejected', sent: false },
+  ]);
+  const { rows } = await db.query(`
+    select kind, dispatch_started_at is not null as dispatch_started
+    from public.email_deliveries where application_id = $1 order by kind
+  `, [A3]);
+  assert.deepEqual(rows, [
+    { kind: 'match_organization', dispatch_started: true },
+    { kind: 'match_volunteer', dispatch_started: false },
+    { kind: 'status_rejected', dispatch_started: false },
   ]);
   await assert.rejects(db.query("INSERT INTO public.email_deliveries (application_id, kind) VALUES ($1, 'anything')", [A3]));
 });

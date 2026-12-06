@@ -124,7 +124,7 @@ test('the rejection email is sent whatever DISABLED_EMAILS says', async () => {
 test('a repeated rejection event sends the email once', async () => {
   const { backend, handler } = setup({ app: application({ status: 'rejected' }) });
   assert.equal(await (await reject(handler)).text(), 'sent');
-  assert.equal(await (await reject(handler)).text(), 'already sent');
+  assert.equal(await (await reject(handler)).text(), 'no new email');
   assert.equal(backend.emails.length, 1);
 });
 
@@ -132,6 +132,49 @@ test('simultaneous duplicate rejection events send the email once', async () => 
   const { backend, handler } = setup({ app: application({ status: 'rejected' }) });
   await Promise.all([reject(handler), reject(handler), reject(handler)]);
   assert.equal(backend.emails.length, 1);
+});
+
+test('a status email accepted by Gmail is not sent again after a failed record write and lease expiry', async () => {
+  const tableFailures = ['PATCH email_deliveries.sent_at'];
+  const { backend, handler } = setup({ app: application({ status: 'rejected' }), backend: { tableFailures } });
+  assert.equal((await reject(handler)).status, 500);
+  assert.equal(backend.emails.length, 1);
+  const [claim] = backend.rows('email_deliveries');
+  assert.ok(claim.dispatch_started_at);
+  assert.equal(claim.sent_at, null);
+  claim.claimed_at = new Date(Date.now() - 6 * 60_000).toISOString();
+  tableFailures.length = 0;
+  assert.equal(await (await reject(handler)).text(), 'no new email');
+  assert.equal(backend.emails.length, 1);
+});
+
+test('a lost Gmail relay response leaves an uncertain delivery held for review', async () => {
+  const { backend, handler } = setup({
+    app: application({ status: 'rejected' }),
+    backend: { relayReply: () => { throw new TypeError('Relay connection closed'); } },
+  });
+  assert.equal((await reject(handler)).status, 500);
+  const [claim] = backend.rows('email_deliveries');
+  assert.ok(claim.dispatch_started_at);
+  assert.equal(claim.sent_at, null);
+  claim.claimed_at = new Date(Date.now() - 6 * 60_000).toISOString();
+  assert.equal(await (await reject(handler)).text(), 'no new email');
+  assert.equal(backend.requests.filter(request => request.url.href === RELAY_URL).length, 1);
+});
+
+test('an expired claim cannot authorize a send after a different worker takes over', async () => {
+  const replacement = new Date(Date.now() + 60_000).toISOString();
+  const { backend, handler } = setup({
+    app: application({ status: 'rejected' }),
+    backend: { beforeRequest: ({ url, method, rows }) => {
+      if (method === 'PATCH' && url.pathname.endsWith('/email_deliveries')) {
+        rows.email_deliveries[0].claimed_at = replacement;
+      }
+    } },
+  });
+  assert.equal(await (await reject(handler)).text(), 'no new email');
+  assert.equal(backend.emails.length, 0);
+  assert.equal(backend.rows('email_deliveries')[0].claimed_at, replacement);
 });
 
 test('a failed send (such as the daily limit) reports an error, and a retry sends it once', async () => {

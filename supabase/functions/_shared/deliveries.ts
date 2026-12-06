@@ -1,8 +1,9 @@
 // Delivery tracking for notification emails (see supabase/email_deliveries.sql).
-// Each email is tracked on its own, per application, so it is sent at most once and a
-// retry sends only what is still missing.
+// A notification can retry after a confirmed failure. Once dispatch starts, an
+// uncertain outcome stays on record for reconciliation instead of automatic resend.
 
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { EmailNotSentError, sendEmail } from "./email.ts";
 
 export type Delivery =
   | "new_application_organization"
@@ -13,90 +14,121 @@ export type Delivery =
   | "status_viewed"
   | "status_rejected";
 
-// A claim that was never completed (the function crashed or timed out mid-send) can be
-// taken over after this long, so a notification is not lost for good.
+// Only a claim that has not started dispatch can expire.
 const CLAIM_LEASE_MS = 5 * 60 * 1000;
 
-export type Step = { kind: Delivery; send: () => Promise<boolean> };
+type PrepareEmail = () => Promise<Parameters<typeof sendEmail> | null>;
+export type Step = { kind: Delivery; prepare: PrepareEmail };
 
 export function createDeliveries(supabase: SupabaseClient) {
-  // Claims one email for one application. Returns true only if this request may send it:
-  // no row exists yet (the new row is the claim), or an earlier claim was never completed
-  // and has gone stale. A database error is thrown, never read as "already sent".
+  // The returned timestamp identifies the claim. A replaced worker can neither
+  // authorize its own dispatch nor release the new worker's claim.
   async function claimDelivery(applicationId: string, kind: Delivery) {
     const now = new Date();
+    const claimedAt = now.toISOString();
     const { data: inserted, error } = await supabase
       .from("email_deliveries")
       .upsert(
-        { application_id: applicationId, kind, claimed_at: now.toISOString() },
+        { application_id: applicationId, kind, claimed_at: claimedAt },
         { onConflict: "application_id,kind", ignoreDuplicates: true },
       )
       .select("kind");
     if (error) throw error;
-    if (inserted?.length) return true;
+    if (inserted?.length) return claimedAt;
 
     const staleBefore = new Date(now.getTime() - CLAIM_LEASE_MS).toISOString();
     const { data: takenOver, error: takeoverError } = await supabase
       .from("email_deliveries")
-      .update({ claimed_at: now.toISOString() })
+      .update({ claimed_at: claimedAt })
       .eq("application_id", applicationId)
       .eq("kind", kind)
       .is("sent_at", null)
+      .is("dispatch_started_at", null)
       .lt("claimed_at", staleBefore)
       .select("kind");
     if (takeoverError) throw takeoverError;
-    return Boolean(takenOver?.length);
+    return takenOver?.length ? claimedAt : null;
   }
 
-  // Gives up a claim after a failed send so a retry can send it. If this fails too, the
-  // claim simply expires and can be taken over (see CLAIM_LEASE_MS).
-  async function releaseDelivery(applicationId: string, kind: Delivery) {
+  async function releaseDelivery(applicationId: string, kind: Delivery, claimedAt: string) {
     const { error } = await supabase
       .from("email_deliveries")
       .delete()
       .eq("application_id", applicationId)
       .eq("kind", kind)
+      .eq("claimed_at", claimedAt)
       .is("sent_at", null);
-    if (error) console.error(`Could not release the ${kind} claim; it can be retried once the claim expires`, error);
+    if (error) {
+      // A confirmed failure is safe to retry once the lease expires if the
+      // dispatch marker can be cleared even when deletion is unavailable.
+      const { error: resetError } = await supabase
+        .from("email_deliveries")
+        .update({ dispatch_started_at: null })
+        .eq("application_id", applicationId)
+        .eq("kind", kind)
+        .eq("claimed_at", claimedAt)
+        .is("sent_at", null);
+      if (resetError) console.error(`Could not release ${kind} for application ${applicationId}`, resetError);
+    }
+  }
+
+  async function startDispatch(applicationId: string, kind: Delivery, claimedAt: string) {
+    const { data, error } = await supabase
+      .from("email_deliveries")
+      .update({ dispatch_started_at: new Date().toISOString() })
+      .eq("application_id", applicationId)
+      .eq("kind", kind)
+      .eq("claimed_at", claimedAt)
+      .is("sent_at", null)
+      .is("dispatch_started_at", null)
+      .select("kind");
+    if (error) throw error;
+    return Boolean(data?.length);
   }
 
   // Marks a sent email as sent. Tried twice, because the email is already out by now.
-  async function recordSent(applicationId: string, kind: Delivery) {
+  async function recordSent(applicationId: string, kind: Delivery, claimedAt: string) {
     for (let attempt = 1; ; attempt++) {
       const { error } = await supabase
         .from("email_deliveries")
         .update({ sent_at: new Date().toISOString() })
         .eq("application_id", applicationId)
-        .eq("kind", kind);
+        .eq("kind", kind)
+        .eq("claimed_at", claimedAt);
       if (!error) return;
       if (attempt === 2) throw error;
     }
   }
 
-  // Sends one email at most once. `send` returns true if it sent something, or false if
-  // there turned out to be nothing to send. `stillValid` is checked after the claim, just
-  // before sending.
   async function deliverOnce(
     applicationId: string,
     kind: Delivery,
-    send: () => Promise<boolean>,
+    prepare: PrepareEmail,
     stillValid: () => Promise<boolean> = async () => true,
   ) {
-    if (!(await claimDelivery(applicationId, kind))) return false;
+    const claimedAt = await claimDelivery(applicationId, kind);
+    if (!claimedAt) return false;
 
-    let delivered: boolean;
+    let message: Awaited<ReturnType<PrepareEmail>>;
     try {
-      delivered = (await stillValid()) && (await send());
+      message = (await stillValid()) ? await prepare() : null;
+      if (message && !(await startDispatch(applicationId, kind, claimedAt))) return false;
     } catch (err) {
-      await releaseDelivery(applicationId, kind);
+      await releaseDelivery(applicationId, kind, claimedAt);
       throw err;
     }
-    if (!delivered) {
-      await releaseDelivery(applicationId, kind);
+    if (!message) {
+      await releaseDelivery(applicationId, kind, claimedAt);
       return false;
     }
-    // The email is out: from here the claim is never released, so it cannot be sent twice.
-    await recordSent(applicationId, kind);
+
+    try {
+      await sendEmail(...message);
+    } catch (err) {
+      if (err instanceof EmailNotSentError) await releaseDelivery(applicationId, kind, claimedAt);
+      throw err;
+    }
+    await recordSent(applicationId, kind, claimedAt);
     return true;
   }
 
@@ -112,9 +144,9 @@ export function createDeliveries(supabase: SupabaseClient) {
     const failures: unknown[] = [];
     for (const step of steps) {
       try {
-        if (await deliverOnce(applicationId, step.kind, step.send, stillValid)) sent++;
+        if (await deliverOnce(applicationId, step.kind, step.prepare, stillValid)) sent++;
       } catch (err) {
-        console.error(`${step.kind} was not delivered`, err);
+        console.error(`Could not confirm ${step.kind} for application ${applicationId}`, err);
         failures.push(err);
       }
     }

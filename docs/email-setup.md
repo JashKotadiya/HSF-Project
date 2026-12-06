@@ -102,11 +102,11 @@ Check the recipient's inbox **and spam folder**. If the test email lands in spam
 
 Nothing here has been done yet. The commands use the [Supabase CLI](https://supabase.com/docs/guides/cli) logged in with an account that is a member of the project (`supabase login`). The project ref is `cscgqbfuudafhkgauteq`.
 
-Until `EMAIL_PROVIDER` is set to `gmail`, the deployed functions keep sending through Resend exactly as before, so steps 3.1 to 3.4 change nothing users see.
+Resend remains the default provider until `EMAIL_PROVIDER` is set to `gmail`. The updated automatic email functions use the new delivery tracking with either provider.
 
 ### 3.1 Update the delivery-tracking table
 
-In **Supabase → SQL Editor**, run [`supabase/email_deliveries.sql`](../supabase/email_deliveries.sql). It is safe to re-run. It allows the status emails (`status_rejected` and so on) to be tracked so each is sent once. **Run it before deploying `send-status-email`**, or the rejection email will fail.
+Pause the two automatic notification webhooks and let any in-flight invocations finish before upgrading. Run [`supabase/email_deliveries.sql`](../supabase/email_deliveries.sql) in the Supabase SQL Editor. It adds status email tracking and the pre-send dispatch marker, and marks outstanding claims from older versions for review. Resume those webhooks after both updated automatic functions in step 3.4 are deployed.
 
 ### 3.2 Check the webhooks
 
@@ -149,6 +149,8 @@ supabase functions deploy send-match-emails send-status-email send-custom-email 
 This also replaces the outdated `send-status-email` that is deployed today (issue #37).
 
 ### 3.5 Switch to Gmail, still in test mode
+
+Confirm the web app is running the latest `Code.gs`. The updated relay identifies failures that occur before it calls Gmail, such as exhausted quota, so those notifications stay eligible for retry.
 
 `TEST_EMAIL_OVERRIDE` is currently set, so every email goes to one test address with a note saying who it was meant for. Keep it while testing:
 
@@ -205,6 +207,10 @@ All are Supabase **Edge Function secrets** (`supabase secrets set NAME=value`).
 Editing `Code.gs` in the Apps Script editor does **not** change the live web app until you publish a new version. Choose **Deploy → Manage deployments**, click the pencil on the existing deployment, set **Version** to **New version**, then **Deploy**. Editing the existing deployment keeps the same URL. **Deploy → New deployment** would create a new URL, which then has to go into `GMAIL_RELAY_URL`.
 
 ## Troubleshooting
+
+### Review uncertain automatic deliveries
+
+An email can reach the provider even if the function loses the response or the database write fails. Such rows have a `dispatch_started_at` and no `sent_at`. The worker deliberately skips them on replay. Check older rows with this state against the provider or relay logs. Record confirmed deliveries, and release a claim for replay only after confirming the provider did not accept the email. The same review applies to unfinished claims carried over from the older tracking table.
 
 Look at **Supabase → Edge Functions → (function) → Logs**. Errors from the relay begin with `Gmail relay`.
 

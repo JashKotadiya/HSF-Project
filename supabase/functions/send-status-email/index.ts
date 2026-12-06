@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { esc, type OptionalEmail, optionalEmailEnabled, sendEmail } from "../_shared/email.ts";
+import { esc, type OptionalEmail, optionalEmailEnabled } from "../_shared/email.ts";
 import { createDeliveries, type Delivery } from "../_shared/deliveries.ts";
 
 const supabase = createClient(
@@ -141,21 +141,18 @@ Deno.serve(async (req) => {
     const sent = await deliverOnce(
       app.id,
       template.kind,
-      async () => {
-        await sendEmail(
-          volunteerEmail,
-          template.subject,
-          `<p>Hi ${esc(app.applicant_name ?? "there")},</p><p>${esc(template.message)}</p>`,
-        );
-        return true;
-      },
+      async () => [
+        volunteerEmail,
+        template.subject,
+        `<p>Hi ${esc(app.applicant_name ?? "there")},</p><p>${esc(template.message)}</p>`,
+      ],
       // Checked again after the claim, just before sending.
       async () => {
         const current = await loadApplication(app.id);
         return current !== null && template.stillTrue(current);
       },
     );
-    return reply(sent ? "sent" : "already sent");
+    return reply(sent ? "sent" : "no new email");
   } catch (err) {
     console.error(err);
     return reply("error", 500);

@@ -44,7 +44,10 @@ export const esc = (s: string) =>
 
 type Message = { to: string; subject: string; html: string; reply_to?: string };
 
+export class EmailNotSentError extends Error {}
+
 async function sendWithResend(message: Message) {
+  if (!RESEND_API_KEY) throw new EmailNotSentError("RESEND_API_KEY is not set");
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -53,12 +56,16 @@ async function sendWithResend(message: Message) {
     },
     body: JSON.stringify({ from: FROM_EMAIL, ...message }),
   });
-  if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`);
+  if (!res.ok) {
+    const error = `Resend ${res.status}: ${await res.text().catch(() => "send failed")}`;
+    if ([400, 401, 403, 404, 405, 422, 429].includes(res.status)) throw new EmailNotSentError(error);
+    throw new Error(error);
+  }
 }
 
 async function sendWithGmailRelay(message: Message) {
   if (!GMAIL_RELAY_URL || !GMAIL_RELAY_SECRET) {
-    throw new Error("EMAIL_PROVIDER is gmail, but GMAIL_RELAY_URL or GMAIL_RELAY_SECRET is not set");
+    throw new EmailNotSentError("EMAIL_PROVIDER is gmail, but GMAIL_RELAY_URL or GMAIL_RELAY_SECRET is not set");
   }
   // Apps Script answers every request with HTTP 200 (after a redirect, which fetch
   // follows), so success is only what the relay's JSON reply says.
@@ -68,7 +75,7 @@ async function sendWithGmailRelay(message: Message) {
     body: JSON.stringify({ secret: GMAIL_RELAY_SECRET, name: FROM_NAME, ...message }),
   });
   const text = await res.text();
-  let result: { ok?: boolean; error?: string } | null = null;
+  let result: { ok?: boolean; sent?: boolean; error?: string } | null = null;
   try {
     result = JSON.parse(text);
   } catch {
@@ -77,7 +84,9 @@ async function sendWithGmailRelay(message: Message) {
     throw new Error(`Gmail relay ${res.status}: the reply was not JSON; check the relay URL and that its access is "Anyone"`);
   }
   if (!res.ok || result?.ok !== true) {
-    throw new Error(`Gmail relay ${res.status}: ${result?.error ?? "send failed"}`);
+    const error = `Gmail relay ${res.status}: ${result?.error ?? "send failed"}`;
+    if (res.ok && result?.ok === false && result.sent === false) throw new EmailNotSentError(error);
+    throw new Error(error);
   }
 }
 
@@ -100,5 +109,5 @@ export async function sendEmail(to: string, subject: string, html: string, reply
   };
   if (PROVIDER === "gmail") return await sendWithGmailRelay(message);
   if (PROVIDER === "resend") return await sendWithResend(message);
-  throw new Error(`Unknown EMAIL_PROVIDER "${PROVIDER}"; use "gmail" or "resend"`);
+  throw new EmailNotSentError(`Unknown EMAIL_PROVIDER "${PROVIDER}"; use "gmail" or "resend"`);
 }
