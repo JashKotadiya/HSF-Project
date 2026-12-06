@@ -59,12 +59,14 @@ The scripts in `supabase/` extend that existing schema:
 - [conversations.sql](supabase/conversations.sql) configures per-application messaging tables, access policies, and RPCs for listing, sending, and marking messages read.
 - [nonprofit_settings.sql](supabase/nonprofit_settings.sql) adds organization profile fields and blocks volunteers from editing them.
 - [contact_email_preferences.sql](supabase/contact_email_preferences.sql) adds optional contact email sharing for volunteers and nonprofits.
-- [email_deliveries.sql](supabase/email_deliveries.sql) tracks each match-notification email separately so retries do not skip or duplicate sends. Run it before deploying the updated `send-match-emails` function.
+- [email_deliveries.sql](supabase/email_deliveries.sql) tracks each automatic notification. Confirmed failures can retry, and unconfirmed sends are held for review. Rerun it before deploying the updated `send-match-emails` and `send-status-email` functions. See [email setup](docs/email-setup.md) for the rollout steps.
 - [contact_sharing_cleanup.sql](supabase/contact_sharing_cleanup.sql) clears `applications.applicant_email` after status emails deliver to account addresses. Run it only after the updated edge functions are deployed.
 - [volunteer_profiles.sql](supabase/volunteer_profiles.sql) adds editable profile details and resume policies.
 - [interests.sql](supabase/interests.sql) adds the shared cause-category list and private saved volunteer preferences. Run it after `profiles_signup.sql`. Existing project causes are retained and registered, and new project causes are registered automatically.
 - [search_projects.sql](supabase/search_projects.sql) provides cause/skill/status/keyword filtering and stable server-side sorting and pagination. It replaces the earlier search signatures while preserving the original five positional arguments and named calls.
 - [recommend_projects.sql](supabase/recommend_projects.sql) ranks Active projects for a signed-in volunteer using interests, skills, and similar-profile participation. See [docs/matching-algorithm.md](docs/matching-algorithm.md).
+
+Notification emails (new applications, acceptances, rejections, and the "Email applicant" form) are sent by the Edge Functions in `supabase/functions/` through a free Gmail relay, so no domain is needed. See [docs/email-setup.md](docs/email-setup.md) to create the Gmail account, deploy the relay, test it, and connect it to Supabase.
 
 Apply `interests.sql` and the updated `search_projects.sql` **before deploying the frontend changes for PR #81**. Both scripts run in transactions and can be rerun. Without the updated search function, the browser shows a retryable error rather than returning incomplete matches. Volunteers save their preferences in the **Interests / Cause Areas** section of their profile; those selections are independent of technical skills.
 

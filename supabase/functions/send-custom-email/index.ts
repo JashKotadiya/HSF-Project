@@ -1,12 +1,10 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { esc, sendEmail } from "../_shared/email.ts";
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
 );
-const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY")!;
-const FROM_EMAIL = Deno.env.get("FROM_EMAIL") ?? "HSF <onboarding@resend.dev>";
-const TEST_EMAIL_OVERRIDE = Deno.env.get("TEST_EMAIL_OVERRIDE");
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -17,31 +15,6 @@ const json = (body: unknown, status = 200) =>
     status,
     headers: { ...cors, "Content-Type": "application/json" },
   });
-
-const esc = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
-async function sendEmail(to: string, subject: string, html: string, replyTo?: string) {
-  const recipient = TEST_EMAIL_OVERRIDE ?? to;
-  const body = TEST_EMAIL_OVERRIDE
-    ? `<p><i>[Test mode: intended for ${esc(to)}]</i></p>${html}`
-    : html;
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${RESEND_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: FROM_EMAIL,
-      to: recipient,
-      subject,
-      html: body,
-      ...(replyTo ? { reply_to: replyTo } : {}),
-    }),
-  });
-  if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`);
-}
 
 // Private delivery address: the applicant's account email, looked up from the account
 // record. It is never taken from the application, and never shown to the sender.
@@ -54,7 +27,8 @@ async function accountEmail(userId: string) {
 }
 
 // The sender's optional contact address: only what they chose to share. Without one,
-// the message carries no way to reply, and their login email is never revealed.
+// the message has no reply-to: a reply reaches only the sending mailbox (the Gmail
+// relay's account), never the sender, and their login email is never revealed.
 async function sharedContact(userId: string): Promise<string | null> {
   const { data, error } = await supabase
     .from("profiles")
