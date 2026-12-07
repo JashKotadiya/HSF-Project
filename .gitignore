@@ -58,6 +58,15 @@ coverage/
 # Misc
 .cache/
 
+# Impeccable ephemeral output and runtime state
+**/.impeccable/config.local.json
+**/.impeccable/hook.cache.json
+**/.impeccable/hook.pending.json
+**/.impeccable/*.png
+**/.impeccable/review/
+**/.impeccable/questions/
+**/.impeccable/live/
+
 # Optional static assets
 /public/static/
 
