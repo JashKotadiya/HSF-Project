@@ -56,20 +56,38 @@ export default function RecommendedProjects({
         if (signals.error) throw signals.error;
         if (cancelled || request !== latest) return;
         const signalRow = Array.isArray(signals.data) ? signals.data[0] : signals.data;
+        const rows = ((recommendations.data as RecommendedProject[] | null) ?? []).map((row) => ({
+          ...row,
+          score: Number(row.score ?? 0),
+          cause_score: Number(row.cause_score ?? 0),
+          skill_score: Number(row.skill_score ?? 0),
+          peer_score: Number(row.peer_score ?? 0),
+          reasons: Array.isArray(row.reasons) ? row.reasons : [],
+        }));
         setState({
           userId,
-          rows: ((recommendations.data as RecommendedProject[] | null) ?? []).map((row) => ({
-            ...row,
-            score: Number(row.score ?? 0),
-            cause_score: Number(row.cause_score ?? 0),
-            skill_score: Number(row.skill_score ?? 0),
-            peer_score: Number(row.peer_score ?? 0),
-            reasons: Array.isArray(row.reasons) ? row.reasons : [],
-          })),
+          rows,
           signals: (signalRow as RecommendationSignals | null) ?? null,
           loading: false,
           error: null,
         });
+
+        // Image availability should not delay or hide recommendations.
+        const ids = rows.filter((row) => !row.logo_url).map((row) => row.id);
+        if (ids.length === 0) return;
+        const images = await Promise.resolve(
+          supabase.from("posts").select("id, logo_url").in("id", ids).eq("status", "Active"),
+        ).catch(() => null);
+        if (!images?.data || images.error || cancelled || request !== latest) return;
+
+        const byId = new Map(images.data.map((image) => [image.id, image.logo_url]));
+        setState((current) => current?.userId === userId ? {
+          ...current,
+          rows: current.rows.map((row) => {
+            const logo = byId.get(row.id);
+            return !row.logo_url && typeof logo === "string" ? { ...row, logo_url: logo } : row;
+          }),
+        } : current);
       } catch (error) {
         if (cancelled || request !== latest) return;
         const missing =
@@ -115,68 +133,59 @@ export default function RecommendedProjects({
   const error = current?.error;
 
   return (
-    <section aria-label="Recommended for you" className="mb-10 rounded-xl border border-[#E2E8F0] bg-white p-6">
+    <section aria-label="Recommended for you" className="mb-10">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-[#092130]">Recommended for you</h2>
-          <p className="mt-1 text-sm text-[#475569]">
-            Ranked with your interests, skills, and similar-profile participation — not ordinary search results.
-          </p>
+          <h2 className="hsf-heading text-xl font-semibold text-[#1A1A1A]">Recommended for you</h2>
         </div>
         <button
           type="button"
           onClick={() => setRevision((value) => value + 1)}
-          className="text-sm font-semibold text-[#114160] underline"
+          className="hsf-link text-sm"
         >
           Refresh
         </button>
       </div>
 
       {signals?.cold_start && (
-        <div className="mb-4 rounded-md border border-[#DBEAFE] bg-[#EFF6FF] p-3 text-sm text-[#1E3A8A]">
+        <div className="mb-4 text-sm text-[#4C5D72]">
           Add skills and cause interests on your{" "}
-          <Link href="/volunteer/profile" className="font-semibold underline">
+          <Link href="/volunteer/profile" className="hsf-link">
             profile
           </Link>{" "}
-          so recommendations can personalize beyond the general Active listing order.
+          to get more relevant recommendations.
         </div>
       )}
 
-      {loading && <p role="status" className="text-sm text-[#64748B]">Loading recommendations...</p>}
+      {loading && <p role="status" className="text-sm text-[#5B6B7C]">Loading recommendations...</p>}
 
       {error && (
-        <div role="alert" className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+        <div role="alert" className="border border-[#F1C6C6] bg-white px-3 py-2 text-sm text-[#9B1C1C]">
           <p>{error}</p>
-          <button type="button" onClick={() => setRevision((value) => value + 1)} className="mt-2 font-semibold underline">
+          <button type="button" onClick={() => setRevision((value) => value + 1)} className="mt-2 hsf-link">
             Retry recommendations
           </button>
         </div>
       )}
 
       {!loading && !error && rows.length === 0 && (
-        <p className="text-sm text-[#475569]">
+        <p className="text-sm text-[#5B6B7C]">
           No personalized openings right now. Browse all Active projects below, or update your profile interests.
         </p>
       )}
 
       {!loading && !error && rows.length > 0 && (
-        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        <div className="divide-y divide-[#D9DFF0] rounded-xl border border-[#D9DFF0] bg-white">
           {rows.map((project) => (
-            <div key={project.id} className="flex flex-col gap-2">
-              <ProjectCard
-                project={project}
-                applicationStatus={applicationStatuses?.[project.id]}
-                checkingApplication={checkingApplications}
-                applicationError={applicationError}
-              />
-              <ul className="space-y-1 px-1">
-                {project.reasons.map((reason) => (
-                  <li key={reason} className="text-xs text-[#475569]">
-                    {reason}
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <ProjectCard
+              key={project.id}
+              project={project}
+              recommended
+              matchReasons={project.score > 0 ? project.reasons : []}
+              applicationStatus={applicationStatuses?.[project.id]}
+              checkingApplication={checkingApplications}
+              applicationError={applicationError}
+            />
           ))}
         </div>
       )}

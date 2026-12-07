@@ -1,4 +1,5 @@
 import supabase from "@/lib/supabase";
+import { findDemoProject } from "@/lib/demoProjects";
 import ApplicationForm from "@/components/application/ApplicationForm";
 import PageHeader from "@/components/layout/PageHeader";
 
@@ -6,16 +7,20 @@ export const revalidate = 0;
 
 export default async function ApplyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { data: project } = await supabase
+  const { data } = await supabase
     .from("posts")
     .select("id, title, content, organization_name")
     .eq("id", id)
     .eq("status", "Active")
     .maybeSingle();
+  const sample = findDemoProject(id);
+  const project = data ?? (sample
+    ? { id: sample.id, title: sample.title, content: sample.content, organization_name: sample.organization_name }
+    : null);
 
   if (!project) {
     return (
-      <main className="min-h-screen bg-[#F8FAFC]">
+      <main className="hsf-page">
         <PageHeader
           title="This project isn't accepting applications"
           subtitle="It may have been closed or removed."
@@ -27,7 +32,7 @@ export default async function ApplyPage({ params }: { params: Promise<{ id: stri
   }
 
   return (
-    <main className="min-h-screen bg-[#F8FAFC]">
+    <main className="hsf-page">
       <PageHeader
         eyebrow={project.organization_name || "Apply to Project"}
         title={`Apply: ${project.title}`}

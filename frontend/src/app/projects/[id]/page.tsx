@@ -2,6 +2,7 @@ import supabase from "@/lib/supabase";
 import PageHeader from "@/components/layout/PageHeader";
 import ProjectDetail from "@/components/projects/ProjectDetail";
 import ApplyAction from "@/components/applications/ApplyAction";
+import { findDemoProject } from "@/lib/demoProjects";
 import type { Project } from "@/lib/projects";
 
 export const revalidate = 0;
@@ -14,18 +15,18 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     .eq("id", id)
     .eq("status", "Active")
     .maybeSingle();
-  const project = data as Project | null;
+  const project = (data as Project | null) ?? findDemoProject(id);
 
   if (!project) {
     return (
-      <main className="min-h-screen bg-[#F8FAFC]">
+      <main className="hsf-page">
         <PageHeader title="Project not found" subtitle="This project may have been closed or removed." backHref="/projects" backLabel="Back to projects" />
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-[#F8FAFC]">
+    <main className="hsf-page">
       <PageHeader
         eyebrow={project.organization_name || "Partner Organization"}
         title={project.title}
