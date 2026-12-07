@@ -63,9 +63,15 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
 
       // Supabase can deadlock if other auth calls run inside this callback, so defer.
       setTimeout(async () => {
-        const role = await resolveRole(user);
-        if (!cancelled && currentUserId === user.id) {
-          setState({ loading: false, user, role });
+        try {
+          const role = await resolveRole(user);
+          if (!cancelled && currentUserId === user.id) {
+            setState({ loading: false, user, role });
+          }
+        } catch {
+          if (!cancelled && currentUserId === user.id) {
+            setState({ loading: false, user, role: normalizeRoleFromUser(null, user) });
+          }
         }
       }, 0);
     });
