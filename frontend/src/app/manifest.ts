@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "HSF",
     start_url: "/",
     display: "standalone",
-    background_color: "#F8FAFC",
+    background_color: "#F1F3FA",
     theme_color: "#114160",
   };
 }
