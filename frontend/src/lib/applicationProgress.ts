@@ -164,7 +164,7 @@ function recordedSteps(app: ProgressApplication, events: MilestoneEvent[]): Time
   return steps;
 }
 
-export function buildProgress(app: ProgressApplication, milestones: MilestoneEvent[] | null): ApplicationProgress {
+export function buildProgress(app: ProgressApplication, milestones: MilestoneEvent[] | null, historyFailed = false): ApplicationProgress {
   const events = (milestones ?? []).filter(event => event.application_id === app.id);
   const steps = recordedSteps(app, events);
   const reviewed = steps.some(item => item.type === "viewed" || item.type === "reviewed");
@@ -181,9 +181,10 @@ export function buildProgress(app: ProgressApplication, milestones: MilestoneEve
       "You'll see the decision here once the organization saves it.", null, null), upcoming: true });
   }
 
-  const when = (item: TimelineStep | null | undefined) => item?.at ? ` on ${formatMilestoneDate(item.at)}` : "";
-  const headline = app.status === "approved" ? `Approved${when(outcome)}`
-    : app.status === "rejected" ? `Not selected${when(outcome)}`
+  // A cached decision with the same status may predate a reversal and a newer decision.
+  const decisionDate = !historyFailed && outcome?.at ? ` on ${formatMilestoneDate(outcome.at)}` : "";
+  const headline = app.status === "approved" ? `Approved${decisionDate}`
+    : app.status === "rejected" ? `Not selected${decisionDate}`
     : reopened ? "Back under review, waiting for a new decision"
     : reviewed ? `Under review${firstView?.at ? `. First viewed ${formatMilestoneDate(firstView.at)}` : ""}`
     : "Submitted. Waiting for the organization's first review";

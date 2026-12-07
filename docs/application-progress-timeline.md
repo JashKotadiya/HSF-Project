@@ -32,7 +32,7 @@ The page reloads this data when it opens, when the window regains focus, when th
 
 Project details (title, organization, location and whether the project is Active) are read separately. A project the read doesn't return is shown as no longer available. If the read itself fails, the card says the details couldn't load and offers **Reload project details**, and the page shows a retry notice; it never labels the project as removed. A failed refresh keeps the project details from the last successful load.
 
-A failed history refresh also keeps the last loaded milestones for the same account, with a retry notice. The saved status still decides the current outcome.
+A failed history refresh also keeps the last loaded milestones for the same account, with a retry notice. The summary shows the saved status without a decision date until history refreshes successfully.
 
 ## Proposed #96 integration contract
 

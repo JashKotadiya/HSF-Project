@@ -252,9 +252,10 @@ test('a failed history refresh keeps the loaded dates and past decisions until a
   await ui.settle(); await expand(ui);
   const before = timelineSteps(ui);
   assert.equal(before.length, 4);
+  assert.match(cardText(ui), /Not selected on/);
   fail = true;
   ui.focus(); await ui.settle();
-  assert.match(cardText(ui), /Not selected on Nov 4, 2026/);
+  assert.doesNotMatch(cardText(ui), /Not selected on/);
   assert.deepEqual(timelineSteps(ui), before);
   assert.match(ui.text(ui.find(node => node.props?.role === 'alert')), /Couldn't refresh your application history/);
   // The saved status still wins over the kept history.
@@ -265,6 +266,7 @@ test('a failed history refresh keeps the loaded dates and past decisions until a
   fail = false;
   ui.state.applications = [app({ status: 'rejected' })];
   ui.click('Try again'); await ui.settle();
+  assert.match(cardText(ui), /Not selected on/);
   assert.deepEqual(timelineSteps(ui), before);
   assert.ok(!ui.find(node => node.props?.role === 'alert'));
 });
@@ -277,7 +279,9 @@ test('a failed history read after switching accounts never reuses the previous a
     milestonesResponse: () => fail ? json({ message: 'boom', code: '42501' }, 403) : undefined,
   });
   await ui.settle();
-  assert.match(cardText(ui), /Approved on Nov 3, 2026/);
+  assert.match(cardText(ui), /Approved on/);
+  await expand(ui);
+  assert.ok(ui.all(node => node.type === 'time', timeline(ui)).some(node => node.props.dateTime === '2026-11-03T10:00:00Z'));
   fail = true;
   ui.setAuth({ ...auth, user: { id: 'volunteer-2' } }); await ui.settle();
   assert.doesNotMatch(cardText(ui), /Approved on/);

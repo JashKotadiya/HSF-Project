@@ -213,8 +213,8 @@ export default function VolunteerProjectsPage() {
         {view?.historyFailed && (
           <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
             <p className="min-w-0 flex-1 basis-60">
-              {view.milestones
-                ? "Couldn't refresh your application history, so some dates or past decisions may be missing or out of date."
+              {view.milestones?.length
+                ? "Couldn't refresh your application history. Timelines show the last loaded events, and the current status is shown separately."
                 : "Couldn't load your full application history. Progress is based on each application's saved status."}
             </p>
             <button type="button" onClick={retry} className="application-action application-action-secondary">Try again</button>
@@ -276,6 +276,7 @@ export default function VolunteerProjectsPage() {
                         key={app.id}
                         app={app}
                         milestones={view?.milestones ?? null}
+                        historyFailed={view?.historyFailed ?? false}
                         conversation={!view?.conversationIds ? "unknown" : view.conversationIds.includes(app.id) ? "exists" : "none"}
                         expanded={openIds.includes(app.id)}
                         onToggle={() => toggle(app.id)}
@@ -296,6 +297,7 @@ export default function VolunteerProjectsPage() {
 function ApplicationCard({
   app,
   milestones,
+  historyFailed,
   conversation,
   expanded,
   onToggle,
@@ -303,6 +305,7 @@ function ApplicationCard({
 }: {
   app: MyApplication;
   milestones: MilestoneEvent[] | null;
+  historyFailed: boolean;
   conversation: ConversationState;
   expanded: boolean;
   onToggle: () => void;
@@ -330,7 +333,7 @@ function ApplicationCard({
 
         <ApplicationProgress
           applicationId={app.id}
-          progress={buildProgress(app, milestones)}
+          progress={buildProgress(app, milestones, historyFailed)}
           project={project}
           projectState={app.projectState}
           conversation={conversation}
