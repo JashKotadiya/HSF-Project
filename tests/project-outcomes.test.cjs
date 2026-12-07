@@ -75,6 +75,14 @@ test('reports distinguish no data, unanswered projects, yes, and no', async t =>
   assert.deepEqual(await report(db, staff), [3, 2, 0]);
 });
 
+test('the documented example gives 5 useful outcomes and 6 of 10 responses', async t => {
+  const db = await fixture(t);
+  await db.query("insert into public.posts select n, $1, 'Closed' from generate_series(1, 10) n", [organization]);
+  for (const project of ['1', '2', '3', '4', '5']) await save(db, organization, project, true);
+  await save(db, organization, '6', false);
+  assert.deepEqual(await report(db, staff), [10, 6, 5]);
+});
+
 test('the current owner can answer for completed projects and staff permissions are enforced in the database', async t => {
   const db = await fixture(t, 'uuid');
   const closed = '10000000-0000-4000-8000-000000000001';
