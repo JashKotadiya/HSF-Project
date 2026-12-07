@@ -77,7 +77,7 @@ const VOLUNTEER_STEPS: TourStep[] = [
   {
     id: "volunteer-track",
     title: "Track your applications",
-    body: "A new application shows as Under review. Approved projects move to Current projects. Choose Show timeline to see saved progress. The platform emails decisions when notifications are configured.",
+    body: "A new application shows as Under review. Approved projects move to Current projects. Choose Timeline next to the project to see saved progress. The platform emails decisions when notifications are configured.",
     path: "/volunteer/projects",
     target: 'nav a[href="/volunteer/projects"]',
     where: { label: "My Projects", href: "/volunteer/projects" },
