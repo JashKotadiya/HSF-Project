@@ -58,6 +58,9 @@ export default function NonprofitDashboard() {
         setApplicantCounts(result.counts);
       }
       setLoading(false);
+    }).catch(() => {
+      setActionError("Couldn't load your projects.");
+      setLoading(false);
     });
   }, []);
 
@@ -108,7 +111,7 @@ export default function NonprofitDashboard() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC]">
+    <div className="hsf-page">
       <PageHeader
         eyebrow={`Welcome back, ${userName}`}
         title="My Projects"
@@ -117,24 +120,24 @@ export default function NonprofitDashboard() {
           <>
             <Link
               href="/nonprofit/dashboard/applicants"
-              className="inline-flex items-center justify-center rounded-md border border-white/40 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10"
+              className="application-action application-action-secondary"
             >
               Applicants{pendingApplicants > 0 ? ` (${pendingApplicants} new)` : ""}
             </Link>
             <Link
               href="/nonprofit/dashboard/edit/new"
-              className="inline-flex items-center justify-center rounded-md bg-white px-5 py-2.5 text-sm font-semibold text-[#114160] transition hover:bg-[#D3E6F2]"
+              className="application-action application-action-primary"
             >
               + Create Project
             </Link>
           </>
         }
       >
-        <div className="mt-10 grid grid-cols-2 gap-4 md:grid-cols-4">
+        <div className="hsf-header-metrics grid-cols-2 md:grid-cols-4">
           {stats.map((s) => (
-            <div key={s.label} className="rounded-xl border border-white/15 bg-white/10 px-5 py-4">
-              <p className="text-3xl font-extrabold">{loading ? "–" : s.value}</p>
-              <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-[#D3E6F2]">{s.label}</p>
+            <div key={s.label}>
+              <p className="hsf-heading hsf-metric text-2xl font-semibold text-[#1A1A1A]">{loading ? "–" : s.value}</p>
+              <p className="mt-1 text-xs font-medium text-[rgba(26,26,26,0.6)]">{s.label}</p>
             </div>
           ))}
         </div>
@@ -147,18 +150,18 @@ export default function NonprofitDashboard() {
           </div>
         )}
         {loading ? (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className="divide-y divide-[#D9E2EC] border-t border-[#D9E2EC]">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="h-64 animate-pulse rounded-xl bg-white shadow-sm" />
+              <div key={i} className="h-24 animate-pulse bg-[#F7F8FB]" />
             ))}
           </div>
         ) : posts.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#CBD5E1] bg-white py-24 text-center">
-            <h3 className="text-lg font-medium text-[#092130]">No projects found</h3>
-            <p className="mt-2 text-sm text-[#475569]">Create your first project to get started!</p>
+          <div className="hsf-empty px-6 py-14 sm:px-8">
+            <h3 className="hsf-heading text-base font-semibold text-[#1A1A1A]">No projects found</h3>
+            <p className="mt-1 text-sm text-[#5B6B7C]">Create your first project to get started.</p>
             <Link
               href="/nonprofit/dashboard/edit/new"
-              className="mt-6 inline-flex items-center justify-center rounded-md border border-[#114160] px-4 py-2 text-sm font-semibold text-[#114160] transition hover:bg-[#D3E6F2]"
+              className="application-action application-action-primary mt-6"
             >
               Create Project
             </Link>
@@ -214,8 +217,8 @@ function PostSection({
 }) {
   return (
     <section>
-      <h2 className="mb-4 text-lg font-bold text-[#475569]">{title}</h2>
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <h2 className="hsf-heading mb-2 text-base font-semibold text-[#1A1A1A]">{title}</h2>
+      <div className="hsf-panel">
         {posts.map((post) => (
           <PostCard
             key={post.id}
@@ -259,131 +262,63 @@ function PostCard({
     };
   }, [menuOpen]);
 
-  const getStatusStyles = (status: string) => {
-    switch (status) {
-      case "Active":
-        return "bg-emerald-100 text-emerald-800";
-      case "Draft":
-        return "bg-slate-100 text-slate-600";
-      case "Closed":
-        return "bg-red-100 text-red-800";
-      default:
-        return "bg-slate-100 text-slate-600";
-    }
-  };
+  const statusLabel =
+    post.status === "Active" ? "Live" : post.status === "Closed" ? "Completed" : "Draft";
 
   return (
-    <div className="relative flex flex-col rounded-xl border border-[#E2E8F0] bg-white transition hover:shadow-md">
-      <div className="flex items-center justify-between border-b border-[#E2E8F0] px-5 py-3">
-        <span
-          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold tracking-wide ${getStatusStyles(
-            post.status
-          )}`}
-        >
-          {post.status.toUpperCase()}
-        </span>
-        <div className="relative" ref={menuRef}>
-          <button
-            type="button"
-            aria-label="Project actions"
-            onClick={() => setMenuOpen(!menuOpen)}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"
-          >
-            ⋮
-          </button>
-
-          {menuOpen && (
-            <div className="absolute right-0 top-full z-10 mt-1 w-48 rounded-md border border-[#E2E8F0] bg-white py-1 shadow-lg">
-              <Link
-                href={`/nonprofit/dashboard/post/${post.id}`}
-                className="block px-4 py-2 text-sm text-[#0F172A] hover:bg-slate-50"
-              >
-                View Project
-              </Link>
-              <Link
-                href={`/nonprofit/dashboard/edit/${post.id}`}
-                className="block px-4 py-2 text-sm text-[#0F172A] hover:bg-slate-50"
-              >
-                Edit Project
-              </Link>
-              <button
-                onClick={() => {
-                  onStatusChange("Draft");
-                  setMenuOpen(false);
-                }}
-                className="block w-full px-4 py-2 text-left text-sm text-[#0F172A] hover:bg-slate-50"
-              >
-                Set as Draft
-              </button>
-              <button
-                onClick={() => {
-                  onStatusChange("Active");
-                  setMenuOpen(false);
-                }}
-                className="block w-full px-4 py-2 text-left text-sm text-[#0F172A] hover:bg-slate-50"
-              >
-                Set as Active
-              </button>
-              <button
-                onClick={() => {
-                  onStatusChange("Closed");
-                  setMenuOpen(false);
-                }}
-                className="block w-full px-4 py-2 text-left text-sm text-[#0F172A] hover:bg-slate-50"
-              >
-                Set as Completed
-              </button>
-              <button
-                onClick={() => {
-                  onDelete();
-                  setMenuOpen(false);
-                }}
-                className="block w-full px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50"
-              >
-                Delete Post
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="flex-1 p-5">
-        <h3 className="mb-2 text-xl font-bold text-[#092130] line-clamp-1">
-          <Link href={`/nonprofit/dashboard/post/${post.id}`} className="hover:text-[#114160] hover:underline">
-            {post.title}
-          </Link>
-        </h3>
-        <p className="mb-3 text-xs text-slate-500">
-          Created on {new Date(post.created_at).toLocaleDateString()}
-        </p>
-        <p className="text-sm text-slate-700 line-clamp-3">
-          {post.content || "No description provided."}
-        </p>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-b-xl border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3">
-        <span className="text-xs font-medium text-[#64748B]">
-          {applicants.total} {applicants.total === 1 ? "applicant" : "applicants"}
-          {applicants.pending > 0 && (
-            <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">
-              {applicants.pending} to review
-            </span>
-          )}
-        </span>
-        <div className="flex flex-wrap items-center gap-x-4">
-          {post.status === "Closed" && (
-            <Link href={`/nonprofit/dashboard/post/${post.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-[#114160] underline">
-              Report outcome
+    <article className="hsf-row px-4 py-5 sm:px-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-medium text-[#5B6B7C]">
+            {statusLabel}
+            {" · "}
+            {new Date(post.created_at).toLocaleDateString()}
+            {" · "}
+            {applicants.total} {applicants.total === 1 ? "applicant" : "applicants"}
+            {applicants.pending > 0 ? ` · ${applicants.pending} to review` : ""}
+          </p>
+          <h3 className="hsf-heading mt-1 text-lg font-semibold text-[#1A1A1A] line-clamp-2">
+            <Link href={`/nonprofit/dashboard/post/${post.id}`} className="hover:text-[#114160]">
+              {post.title}
             </Link>
-          )}
+          </h3>
+          <p className="mt-2 max-w-[65ch] text-sm text-[#5B6B7C] line-clamp-2">
+            {post.content || "No description provided."}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
           <Link
             href={`/nonprofit/dashboard/applicants?project=${post.id}`}
-            className="inline-flex min-h-11 items-center text-sm font-semibold text-[#114160] hover:underline"
+            className="application-action application-action-primary"
           >
-            View applicants →
+            View applicants
           </Link>
+          <div className="relative" ref={menuRef}>
+            <button
+              type="button"
+              aria-label="Project actions"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen(!menuOpen)}
+              className="application-action application-action-secondary px-3"
+            >
+              More
+            </button>
+            {menuOpen && (
+              <div className="absolute right-0 top-full z-10 mt-1 w-48 rounded-xl border border-[#D9E2EC] bg-white py-1 shadow-lg">
+                <Link href={`/nonprofit/dashboard/post/${post.id}`} className="block px-4 py-2 text-sm text-[#1A1A1A] hover:bg-[#F7F8FB]">View Project</Link>
+                <Link href={`/nonprofit/dashboard/edit/${post.id}`} className="block px-4 py-2 text-sm text-[#1A1A1A] hover:bg-[#F7F8FB]">Edit Project</Link>
+                {post.status === "Closed" && (
+                  <Link href={`/nonprofit/dashboard/post/${post.id}`} className="block px-4 py-2 text-sm text-[#1A1A1A] hover:bg-[#F7F8FB]">Report outcome</Link>
+                )}
+                <button onClick={() => { onStatusChange("Draft"); setMenuOpen(false); }} className="block w-full px-4 py-2 text-left text-sm text-[#1A1A1A] hover:bg-[#F7F8FB]">Set as Draft</button>
+                <button onClick={() => { onStatusChange("Active"); setMenuOpen(false); }} className="block w-full px-4 py-2 text-left text-sm text-[#1A1A1A] hover:bg-[#F7F8FB]">Set as Active</button>
+                <button onClick={() => { onStatusChange("Closed"); setMenuOpen(false); }} className="block w-full px-4 py-2 text-left text-sm text-[#1A1A1A] hover:bg-[#F7F8FB]">Set as Completed</button>
+                <button onClick={() => { onDelete(); setMenuOpen(false); }} className="block w-full px-4 py-2 text-left text-sm text-[#9B1C1C] hover:bg-[#FDF2F2]">Delete Post</button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
-    </div>
+    </article>
   );
 }
