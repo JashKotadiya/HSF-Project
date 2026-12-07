@@ -94,6 +94,7 @@ export default function ApplicationProgress({
         className="mt-3 text-sm font-semibold text-[#114160] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2182BF]"
       >
         {expanded ? "Hide timeline" : "Show timeline"}
+        {project?.title && <span className="sr-only">: {project.title}</span>}
       </button>
 
       {expanded && (
