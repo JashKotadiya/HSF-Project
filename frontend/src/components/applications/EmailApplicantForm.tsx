@@ -56,7 +56,7 @@ export default function EmailApplicantForm({ applicationId }: { applicationId: s
 
   if (!open) {
     return (
-      <div className="border-t border-[#E2E8F0] pt-6">
+      <div className="border-t border-[#D9E2EC] pt-6">
         <button
           type="button"
           onClick={() => setOpen(true)}
@@ -69,11 +69,11 @@ export default function EmailApplicantForm({ applicationId }: { applicationId: s
   }
 
   const inputClass =
-    "w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A] outline-none transition focus:border-[#114160] focus:ring-1 focus:ring-[#114160]";
+    "hsf-input";
 
   return (
-    <div className="space-y-3 border-t border-[#E2E8F0] pt-6">
-      <h3 className="text-lg font-bold text-[#092130]">Email applicant</h3>
+    <div className="space-y-3 border-t border-[#D9E2EC] pt-6">
+      <h3 className="text-lg font-bold text-[#1A1A1A]">Email applicant</h3>
       <input
         type="text"
         aria-label="Subject"
@@ -100,9 +100,9 @@ export default function EmailApplicantForm({ applicationId }: { applicationId: s
       />
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {sent && <p role="status" className="text-sm text-emerald-700">Email sent.</p>}
-      {sending && <p role="status" className="text-sm text-[#475569]">Sending email...</p>}
+      {sending && <p role="status" className="text-sm text-[#5B6B7C]">Sending email...</p>}
       {sent && !replyEnabled && (
-        <p className="text-sm text-[#64748B]">
+        <p className="text-sm text-[#5B6B7C]">
           The applicant can&apos;t reply by email, because you haven&apos;t shared a contact email. You can add one under
           Contact sharing.
         </p>

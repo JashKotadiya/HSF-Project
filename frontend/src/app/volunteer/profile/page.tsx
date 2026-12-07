@@ -11,7 +11,7 @@ import { resumeValidationError, uploadResume } from "@/lib/resumeUpload";
 const CONTACT_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const inputClass =
-  "w-full rounded-md border border-[#CBD5E1] bg-white px-4 py-3 text-sm text-[#0F172A] outline-none transition focus:border-[#114160] focus:ring-2 focus:ring-[#D3E6F2]";
+  "hsf-input";
 
 type Profile = {
   full_name: string;
@@ -378,16 +378,16 @@ export default function VolunteerProfilePage() {
 
   if (loading || (userId !== undefined && loadedUserId !== userId && !error)) {
     return (
-      <main className="min-h-screen bg-[#F8FAFC]">
+      <main className="hsf-page">
         <div className="mx-auto max-w-3xl px-6 py-16">
-          <div className="h-96 animate-pulse rounded-xl bg-white" />
+          <div className="h-96 animate-pulse rounded-[12px] bg-white" />
         </div>
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-[#F8FAFC]">
+    <main className="hsf-page">
       <PageHeader
         title="My profile"
         subtitle="Keep your volunteer profile up to date so organizations can learn more about you."
@@ -395,7 +395,7 @@ export default function VolunteerProfilePage() {
       <div className="mx-auto max-w-3xl px-6 py-12">
         <form
           onSubmit={handleSave}
-          className="space-y-8 rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-sm sm:p-8"
+          className="hsf-panel space-y-8 p-6 sm:p-7"
         >
           {error && (
             <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -411,7 +411,7 @@ export default function VolunteerProfilePage() {
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#D8CCFF] bg-[#F5F1FF] px-4 py-3">
               <div>
                 <p className="text-sm font-semibold text-[#4A0E99]">Unsaved changes</p>
-                <p className="mt-1 text-xs text-[#64748B]">Click Save profile to save them permanently.</p>
+                <p className="mt-1 text-xs text-[#5B6B7C]">Click Save profile to save them permanently.</p>
               </div>
               <button
                 type="button"
@@ -425,7 +425,7 @@ export default function VolunteerProfilePage() {
           )}
 
           <div>
-            <label htmlFor="full-name" className="mb-2 block text-sm font-semibold text-[#092130]">Name</label>
+            <label htmlFor="full-name" className="mb-2 block text-sm font-semibold text-[#1A1A1A]">Name</label>
             <input
               id="full-name"
               className={inputClass}
@@ -437,7 +437,7 @@ export default function VolunteerProfilePage() {
           </div>
 
           <div>
-            <label htmlFor="bio" className="mb-2 block text-sm font-semibold text-[#092130]">Bio</label>
+            <label htmlFor="bio" className="mb-2 block text-sm font-semibold text-[#1A1A1A]">Bio</label>
             <textarea
               id="bio"
               className={`${inputClass} min-h-32 resize-y`}
@@ -448,14 +448,14 @@ export default function VolunteerProfilePage() {
             />
           </div>
 
-          <div className="border-t border-[#E2E8F0] pt-6">
-            <h2 className="text-lg font-bold text-[#092130]">Contact Preferences</h2>
-            <p className="mt-2 text-sm text-[#64748B]">
+          <div className="border-t border-[#D9E2EC] pt-6">
+            <h2 className="text-lg font-bold text-[#1A1A1A]">Contact Preferences</h2>
+            <p className="mt-2 text-sm text-[#5B6B7C]">
               Choose whether organizations reviewing your applications can contact you by email.
             </p>
           </div>
           <div>
-            <label htmlFor="volunteer-contact-email" className="mb-2 block text-sm font-semibold text-[#092130]">
+            <label htmlFor="volunteer-contact-email" className="mb-2 block text-sm font-semibold text-[#1A1A1A]">
               Contact Email (Optional)
             </label>
             <input
@@ -468,11 +468,11 @@ export default function VolunteerProfilePage() {
               maxLength={254}
               disabled={saving || loadedUserId !== userId}
             />
-            <p className="mt-2 text-xs text-[#64748B]">
+            <p className="mt-2 text-xs text-[#5B6B7C]">
               This address is separate from your login email. You do not have to provide one to apply for projects.
             </p>
           </div>
-          <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-5">
+          <div className="rounded-lg border border-[#D9E2EC] bg-white p-5">
             <label className="flex cursor-pointer items-start gap-3">
               <input
                 type="checkbox"
@@ -482,10 +482,10 @@ export default function VolunteerProfilePage() {
                 className="mt-1 h-4 w-4 accent-[#114160]"
               />
               <span>
-                <span className="block text-sm font-semibold text-[#092130]">
+                <span className="block text-sm font-semibold text-[#1A1A1A]">
                   Share my contact email with organizations
                 </span>
-                <span className="mt-1 block text-sm text-[#64748B]">
+                <span className="mt-1 block text-sm text-[#5B6B7C]">
                   When enabled, organizations reviewing your applications can see this address and contact you before making an approval decision.
                 </span>
               </span>
@@ -493,7 +493,7 @@ export default function VolunteerProfilePage() {
           </div>
 
           <div>
-            <label htmlFor="skills" className="mb-2 block text-sm font-semibold text-[#092130]">Technical skills</label>
+            <label htmlFor="skills" className="mb-2 block text-sm font-semibold text-[#1A1A1A]">Technical skills</label>
             <input
               id="skills"
               className={inputClass}
@@ -502,20 +502,20 @@ export default function VolunteerProfilePage() {
               disabled={saving || loadedUserId !== userId}
               placeholder="React, Python, data analysis"
             />
-            <p className="mt-2 text-xs text-[#64748B]">Separate skills with commas.</p>
+            <p className="mt-2 text-xs text-[#5B6B7C]">Separate skills with commas.</p>
           </div>
 
           <div>
-            <label htmlFor="resume" className="mb-2 block text-sm font-semibold text-[#092130]">Resume</label>
+            <label htmlFor="resume" className="mb-2 block text-sm font-semibold text-[#1A1A1A]">Resume</label>
             <input
               id="resume"
               type="file"
               accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
               onChange={handleFileChange}
               disabled={saving || loadedUserId !== userId}
-              className="block w-full rounded-md border border-[#CBD5E1] bg-white px-4 py-3 text-sm text-[#475569] file:mr-4 file:rounded-md file:border-0 file:bg-[#D3E6F2] file:px-3 file:py-2 file:text-sm file:font-semibold file:text-[#114160]"
+              className="block w-full rounded-md border border-[#D9E2EC] bg-white px-4 py-3 text-sm text-[#5B6B7C] file:mr-4 file:rounded-md file:border-0 file:bg-[#D3E6F2] file:px-3 file:py-2 file:text-sm file:font-semibold file:text-[#114160]"
             />
-            <p className="mt-2 text-xs text-[#64748B]">
+            <p className="mt-2 text-xs text-[#5B6B7C]">
               {resume
                 ? `Selected: ${resume.name}`
                 : profile.resume_path

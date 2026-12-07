@@ -20,7 +20,7 @@ const HIGHLIGHT_PADDING = 4;
 const primaryButton =
   "rounded-md bg-[#4A0E99] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#3a0b78] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4A0E99] disabled:opacity-50 motion-reduce:transition-none";
 const secondaryButton =
-  "rounded-md border border-[#CBD5E1] bg-white px-4 py-2 text-sm font-semibold text-[#092130] transition hover:bg-[#F1F5F9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4A0E99] disabled:opacity-50 motion-reduce:transition-none";
+  "rounded-md border border-[#D9E2EC] bg-white px-4 py-2 text-sm font-semibold text-[#1A1A1A] transition hover:bg-[#F7F8FB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4A0E99] disabled:opacity-50 motion-reduce:transition-none";
 
 const toRect = (element: Element): Rect => {
   const box = element.getBoundingClientRect();
@@ -254,13 +254,13 @@ function Tour({ userId, role }: { userId: string; role: AppRole }) {
           data-tour-card
           data-layout={position.mode}
           data-edge={position.mode === "docked" ? position.edge : undefined}
-          className={`${cardPlacement} z-[70] w-[min(22.5rem,calc(100vw-1rem))] rounded-xl border border-[#CBD5E1] bg-white p-5 text-[#0F172A] shadow-2xl outline-none`}
+          className={`${cardPlacement} z-[70] w-[min(22.5rem,calc(100vw-1rem))] rounded-[12px] border border-[rgba(9,33,48,0.08)] bg-white p-6 text-[#1A1A1A] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_16px_40px_rgba(9,33,48,0.1)] outline-none`}
           style={position.mode === "anchored" ? { top: position.top, left: position.left } : undefined}
         >
-          <p className="text-xs font-semibold uppercase tracking-wide text-[#64748B]">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6B7C]">
             Step {index + 1} of {steps.length}
           </p>
-          <h2 id="tour-title" className="mt-1 text-lg font-bold text-[#092130]">
+          <h2 id="tour-title" className="mt-1 text-lg font-bold text-[#1A1A1A]">
             {step.title}
           </h2>
           <p id="tour-body" className="mt-2 text-sm text-[#334155]">
@@ -277,8 +277,8 @@ function Tour({ userId, role }: { userId: string; role: AppRole }) {
               Skip tour
             </button>
           </div>
-          <p className="mt-3 text-xs text-[#64748B]">
-            <Link href="/help/tutorial" className="underline hover:text-[#092130]">
+          <p className="mt-3 text-xs text-[#5B6B7C]">
+            <Link href="/help/tutorial" className="underline hover:text-[#1A1A1A]">
               Read this guide as text
             </Link>
           </p>
@@ -290,10 +290,10 @@ function Tour({ userId, role }: { userId: string; role: AppRole }) {
           <section
             aria-label="Guided tour offer"
             data-tour-offer
-            className="w-[min(20rem,calc(100vw-2rem))] rounded-xl border border-[#CBD5E1] bg-white p-4 text-[#0F172A] shadow-xl"
+            className="w-[min(20rem,calc(100vw-2rem))] rounded-[12px] border border-[rgba(9,33,48,0.08)] bg-white p-6 text-[#1A1A1A] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_16px_40px_rgba(9,33,48,0.1)]"
           >
-            <h2 className="text-base font-bold text-[#092130]">New here? Take a quick tour</h2>
-            <p className="mt-1 text-sm text-[#475569]">
+            <h2 className="text-base font-bold text-[#1A1A1A]">New here? Take a quick tour</h2>
+            <p className="mt-1 text-sm text-[#5B6B7C]">
               See the main tasks in a few short steps. It never changes anything for you.
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -304,8 +304,8 @@ function Tour({ userId, role }: { userId: string; role: AppRole }) {
                 Skip
               </button>
             </div>
-            <p className="mt-3 text-xs text-[#64748B]">
-              <Link href="/help/tutorial" className="underline hover:text-[#092130]">
+            <p className="mt-3 text-xs text-[#5B6B7C]">
+              <Link href="/help/tutorial" className="underline hover:text-[#1A1A1A]">
                 Read the guide as text instead
               </Link>
             </p>
@@ -313,14 +313,14 @@ function Tour({ userId, role }: { userId: string; role: AppRole }) {
         )}
 
         {menuOpen && (
-          <div id="tour-help-menu" role="group" aria-label="Tour and help options" className="flex w-60 flex-col gap-1 rounded-xl border border-[#CBD5E1] bg-white p-2 shadow-xl">
-            <button type="button" onClick={start} className="rounded-md px-3 py-2 text-left text-sm font-semibold text-[#092130] hover:bg-[#F1F5F9] focus-visible:outline-2 focus-visible:outline-[#4A0E99]">
+          <div id="tour-help-menu" role="group" aria-label="Tour and help options" className="flex w-60 flex-col gap-1 rounded-[12px] border border-[rgba(9,33,48,0.08)] bg-white p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_16px_40px_rgba(9,33,48,0.1)]">
+            <button type="button" onClick={start} className="rounded-md px-3 py-2 text-left text-sm font-semibold text-[#1A1A1A] hover:bg-[#F7F8FB] focus-visible:outline-2 focus-visible:outline-[#4A0E99]">
               Take the guided tour
             </button>
             <Link
               href="/help/tutorial"
               onClick={() => setMenuOpen(false)}
-              className="rounded-md px-3 py-2 text-sm font-semibold text-[#092130] hover:bg-[#F1F5F9] focus-visible:outline-2 focus-visible:outline-[#4A0E99]"
+              className="rounded-md px-3 py-2 text-sm font-semibold text-[#1A1A1A] hover:bg-[#F7F8FB] focus-visible:outline-2 focus-visible:outline-[#4A0E99]"
             >
               Read the guide as text
             </Link>
@@ -334,7 +334,7 @@ function Tour({ userId, role }: { userId: string; role: AppRole }) {
           aria-expanded={menuOpen}
           aria-controls="tour-help-menu"
           onClick={() => setMenuOpen(!menuOpen)}
-          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#CBD5E1] bg-white px-4 py-2 text-sm font-semibold text-[#092130] shadow-lg transition hover:bg-[#F1F5F9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4A0E99] motion-reduce:transition-none"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#D9E2EC] bg-white px-4 py-2 text-sm font-semibold text-[#1A1A1A] shadow-lg transition hover:bg-[#F7F8FB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4A0E99] motion-reduce:transition-none"
         >
           <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center rounded-full bg-[#114160] text-xs text-white">
             ?

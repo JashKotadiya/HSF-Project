@@ -28,14 +28,14 @@ export default function ApplyAction({ projectId }: { projectId: string }) {
   }, [projectId, userId]);
 
   if (status === undefined) {
-    return <div className="h-11 w-full animate-pulse rounded-md bg-[#F1F5F9]" />;
+    return <div className="h-11 w-full animate-pulse rounded-md bg-[#F7F8FB]" />;
   }
 
   if (status) {
     return (
-      <div className="space-y-3 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+      <div className="space-y-3 rounded-md border border-[#D9E2EC] bg-white p-4">
         <div className="flex items-center justify-between">
-          <span className="text-sm font-semibold text-[#092130]">Your application</span>
+          <span className="text-sm font-semibold text-[#1A1A1A]">Your application</span>
           <StatusBadge status={status} />
         </div>
         <Link href="/volunteer/projects" className="application-action application-action-secondary">
