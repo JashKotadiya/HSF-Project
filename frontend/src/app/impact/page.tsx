@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import PageHeader from "@/components/layout/PageHeader";
+import CardSurface from "@/components/ui/CardSurface";
 import { useAuth } from "@/components/auth/AuthProvider";
 import supabase from "@/lib/supabase";
 
@@ -12,7 +13,7 @@ type Result = { kind: "loading" | "error" | "denied" } | { kind: "ready"; counts
 export default function ImpactPage() {
   const { user, loading } = useAuth();
   return (
-    <main className="min-h-screen bg-[#F8FAFC]">
+    <main className="hsf-page">
       <PageHeader title="HSF Impact" subtitle="What organizations report receiving from completed projects." />
       <div className="mx-auto max-w-5xl px-6 py-10">
         {loading ? <p role="status">Checking your account...</p> : user ? (
@@ -69,23 +70,34 @@ function ProjectOutcomes() {
   return (
     <section aria-labelledby="outcomes-heading" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="outcomes-heading" className="text-xl font-bold text-[#092130]">Completed project outcomes</h2>
+        <h2 id="outcomes-heading" className="text-xl font-bold text-[#1A1A1A]">Completed project outcomes</h2>
         <button type="button" onClick={refresh} className="min-h-11 font-semibold text-[#114160] underline">Refresh report</button>
       </div>
-      <dl className="grid gap-4 sm:grid-cols-3">
+      <dl className="grid gap-4 sm:grid-cols-2">
         {[
-          { label: "Confirmed useful outcomes", value: responses_received === 0 ? "No responses yet" : useful_outcomes.toLocaleString() },
-          { label: "Responses received", value: `${responses_received.toLocaleString()} of ${completed_projects.toLocaleString()}` },
-          { label: "Awaiting response", value: (completed_projects - responses_received).toLocaleString() },
-        ].map(({ label, value }) => (
-          <div key={label} className="rounded-xl border border-[#E2E8F0] bg-white p-5">
-            <dt className="text-sm font-semibold text-[#475569]">{label}</dt>
-            <dd className="mt-2 text-2xl font-bold text-[#092130]">{value}</dd>
-          </div>
-        ))}
+          { label: "Confirmed useful outcomes", value: responses_received === 0 ? "No responses yet" : useful_outcomes.toLocaleString(), feature: true },
+          { label: "Responses received", value: `${responses_received.toLocaleString()} of ${completed_projects.toLocaleString()}`, feature: false },
+          { label: "Awaiting response", value: (completed_projects - responses_received).toLocaleString(), feature: false },
+        ].map(({ label, value, feature }) => {
+          const body = (
+            <>
+              <dt className="text-sm font-semibold tracking-tight text-[#114160]">{label}</dt>
+              <dd className={`hsf-heading hsf-metric mt-3 text-[#092130] ${feature ? "text-4xl font-medium" : "text-2xl font-medium"}`}>{value}</dd>
+            </>
+          );
+          return feature ? (
+            <CardSurface key={label} still className="hsf-impact-feature p-7 sm:col-span-2">
+              {body}
+            </CardSurface>
+          ) : (
+            <div key={label} className="hsf-panel p-6">
+              {body}
+            </div>
+          );
+        })}
       </dl>
-      {completed_projects === 0 && <p className="text-sm text-[#475569]">There are no completed projects to report yet.</p>}
-      <p className="text-sm text-[#475569]">
+      {completed_projects === 0 && <p className="text-sm text-[#5B6B7C]">There are no completed projects to report yet.</p>}
+      <p className="text-sm text-[#5B6B7C]">
         Each completed project counts once. Organizations self-report whether they received something useful. Unanswered projects have an unknown outcome.
       </p>
     </section>
