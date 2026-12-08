@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import webPush from "npm:web-push@4.0.0";
+import * as webPush from "npm:web-push@4.0.0";
 import { timingSafeEqual } from "node:crypto";
 import { messagePushWorker } from "./worker.ts";
 
