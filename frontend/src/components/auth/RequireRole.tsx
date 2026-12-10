@@ -28,8 +28,8 @@ export default function RequireRole({
 
   if (!allowed) {
     return (
-      <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center bg-[#F8FAFC]">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#114160] border-t-transparent" />
+      <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#114160] border-t-transparent" />
       </div>
     );
   }

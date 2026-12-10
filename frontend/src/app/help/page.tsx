@@ -5,7 +5,7 @@ import HelpAssistant from "@/components/help/HelpAssistant";
 
 export default function HelpPage() {
   return (
-    <main className="min-h-screen bg-[#F8FAFC]">
+    <main className="hsf-page">
       <PageHeader
         title="Help"
         subtitle="Get quick answers about using Human Service Forum."

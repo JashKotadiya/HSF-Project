@@ -18,14 +18,14 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
 
   if (!project) {
     return (
-      <main className="min-h-screen bg-[#F8FAFC]">
+      <main className="hsf-page">
         <PageHeader title="Project not found" subtitle="This project may have been closed or removed." backHref="/projects" backLabel="Back to projects" />
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-[#F8FAFC]">
+    <main className="hsf-page">
       <PageHeader
         eyebrow={project.organization_name || "Partner Organization"}
         title={project.title}

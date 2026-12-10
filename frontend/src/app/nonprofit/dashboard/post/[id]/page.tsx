@@ -55,7 +55,7 @@ function ProjectPreview({ postId, userId }: { postId: string; userId: string }) 
 
   if (loading) {
     return (
-      <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center bg-[#F8FAFC]">
+      <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center">
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#114160] border-t-transparent" />
       </div>
     );
@@ -63,7 +63,7 @@ function ProjectPreview({ postId, userId }: { postId: string; userId: string }) 
 
   if (!project) {
     return (
-      <main className="min-h-screen bg-[#F8FAFC]">
+      <main className="hsf-page">
         <PageHeader
           title="Project not found"
           subtitle="This project doesn't exist or belongs to another organization."
@@ -75,7 +75,7 @@ function ProjectPreview({ postId, userId }: { postId: string; userId: string }) 
   }
 
   return (
-    <main className="min-h-screen bg-[#F8FAFC]">
+    <main className="hsf-page">
       <PageHeader
         eyebrow={project.organization_name || "My Projects"}
         title={project.title}
@@ -85,7 +85,7 @@ function ProjectPreview({ postId, userId }: { postId: string; userId: string }) 
         actions={
           <Link
             href={`/nonprofit/dashboard/edit/${project.id}`}
-            className="inline-flex items-center justify-center rounded-md bg-white px-5 py-2.5 text-sm font-semibold text-[#114160] transition hover:bg-[#D3E6F2]"
+            className="application-action application-action-secondary"
           >
             Edit Project
           </Link>
@@ -99,8 +99,8 @@ function ProjectPreview({ postId, userId }: { postId: string; userId: string }) 
       <ProjectDetail
         project={project}
         action={
-          <div className="flex items-center justify-between rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3">
-            <span className="text-sm font-semibold text-[#092130]">Status</span>
+          <div className="flex items-center justify-between rounded-md border border-[#D9E2EC] bg-white px-4 py-3">
+            <span className="text-sm font-semibold text-[#1A1A1A]">Status</span>
             <span
               className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                 STATUS_STYLES[project.status] ?? STATUS_STYLES.Draft

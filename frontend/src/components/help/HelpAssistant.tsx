@@ -5,6 +5,7 @@ import Link from "next/link";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import supabase from "@/lib/supabase";
 import { useAuth } from "@/components/auth/AuthProvider";
+import CardSurface from "@/components/ui/CardSurface";
 
 const MAX_QUESTION_LENGTH = 500;
 const UNAVAILABLE = "The help assistant isn't available right now. Please try again later.";
@@ -42,7 +43,7 @@ function LinkList({ title, links }: { title: string; links: HelpLink[] }) {
   if (links.length === 0) return null;
   return (
     <div>
-      {title && <p className="mb-2 text-sm font-semibold text-[#475569]">{title}</p>}
+      {title && <p className="mb-2 text-sm font-semibold text-[#5B6B7C]">{title}</p>}
       <ul className="flex flex-wrap gap-2">
         {links.map((link) => (
           <li key={`${link.path}-${link.label}`}>
@@ -132,38 +133,38 @@ export default function HelpAssistant() {
   };
 
   if (loading) {
-    return <div className="h-48 animate-pulse rounded-xl bg-[#F1F5F9]" />;
+    return <div className="h-48 animate-pulse rounded-[12px] bg-[#F7F8FB]" />;
   }
 
   if (!user) {
     return (
-      <div className="rounded-xl border border-[#E2E8F0] bg-white p-6">
-        <h2 className="text-xl font-bold text-[#092130]">AI help</h2>
-        <p className="mt-2 text-sm text-[#475569]">Sign in to ask the help assistant how to use Human Service Forum.</p>
-        <Link href="/" className="mt-4 inline-block rounded-md bg-[#114160] px-4 py-2 text-sm font-semibold text-white hover:bg-[#092130]">
+      <CardSurface feature still className="p-7">
+        <h2 className="text-xl font-medium tracking-tight text-[#1A1A1A]">AI help</h2>
+        <p className="mt-2 text-sm text-[rgba(26,26,26,0.62)]">Sign in to ask the help assistant how to use Human Service Forum.</p>
+        <Link href="/" className="application-action application-action-primary mt-4">
           Sign in
         </Link>
-      </div>
+      </CardSurface>
     );
   }
 
   return (
     <div className="space-y-6">
-      <section className="space-y-4 rounded-xl border border-[#E2E8F0] bg-white p-6">
+      <CardSurface as="section" feature still className="space-y-4 p-7">
         <div className="flex items-center gap-3">
-          <h2 className="text-xl font-bold text-[#092130]">AI help</h2>
-          <span className="rounded-full bg-[#EDE9FF] px-2.5 py-0.5 text-xs font-semibold text-[#4A0E99]">Prototype</span>
+          <h2 className="text-xl font-medium tracking-tight text-[#1A1A1A]">AI help</h2>
+          <span className="hsf-pill">Prototype</span>
         </div>
-        <p className="text-sm text-[#475569]">
+        <p className="text-sm text-[rgba(26,26,26,0.62)]">
           Ask how to use Human Service Forum. Answers are written by an AI from our help guide and can be wrong.
         </p>
-        <p className="rounded-md bg-[#F8FAFC] p-3 text-xs text-[#64748B]">
+        <p className="rounded-md bg-white p-3 text-xs text-[#5B6B7C]">
           Your question is sent to Google&apos;s Gemini service to write the answer. Don&apos;t include personal information,
           passwords or private messages. This assistant can&apos;t send messages, apply to projects, approve applicants or
           change your account.
         </p>
 
-        <label htmlFor="help-question" className="block text-sm font-semibold text-[#092130]">
+        <label htmlFor="help-question" className="block text-sm font-semibold text-[#1A1A1A]">
           Your question
         </label>
         <textarea
@@ -173,13 +174,13 @@ export default function HelpAssistant() {
           maxLength={MAX_QUESTION_LENGTH}
           rows={3}
           placeholder="For example: How do I apply to a project?"
-          className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A] outline-none transition focus:border-[#114160] focus:ring-1 focus:ring-[#114160]"
+          className="hsf-input"
         />
         <button
           type="button"
           onClick={ask}
           disabled={asking || !trimmed}
-          className="rounded-md bg-[#4A0E99] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#3a0b78] disabled:opacity-60"
+          className="application-action application-action-primary"
         >
           {asking ? "Thinking…" : "Ask"}
         </button>
@@ -187,7 +188,7 @@ export default function HelpAssistant() {
         <div aria-live="polite" className="space-y-4">
           {outcome?.kind === "answer" && (
             <>
-              <p className="whitespace-pre-wrap text-sm text-[#0F172A]">{outcome.answer}</p>
+              <p className="whitespace-pre-wrap text-sm text-[#1A1A1A]">{outcome.answer}</p>
               <LinkList title="Related pages" links={outcome.links} />
               {(!outcome.supported || outcome.links.length === 0) && <LinkList title="Where to go next" links={quickLinks} />}
             </>
@@ -199,11 +200,11 @@ export default function HelpAssistant() {
             </>
           )}
         </div>
-      </section>
+      </CardSurface>
 
-      <section className="rounded-xl border border-[#E2E8F0] bg-white p-6">
-        <h2 className="text-lg font-bold text-[#092130]">Need to reach a person?</h2>
-        <p className="mt-2 text-sm text-[#475569]">
+      <section className="hsf-card hsf-card-still p-6">
+        <h2 className="text-lg font-medium tracking-tight text-[#1A1A1A]">Need to reach a person?</h2>
+        <p className="mt-2 text-sm text-[rgba(26,26,26,0.62)]">
           This assistant is separate from your conversations with volunteers and organizations, and it can&apos;t see them.
           {role === "nonprofit"
             ? " To message an applicant, open Messages and choose New message."

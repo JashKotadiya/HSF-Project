@@ -119,13 +119,13 @@ function Updates({ storageKey }: { storageKey: string }) {
       {updates.length > 0 && (
         <section aria-label="Application updates" className="max-h-[min(20rem,50dvh)] space-y-2 overflow-y-auto p-1">
           {[...updates].reverse().map(event => (
-            <article key={event.event_id} className="flex flex-wrap items-center gap-3 rounded-xl border border-[#D3E6F2] bg-white p-4">
+            <article key={event.event_id} className="hsf-card flex flex-wrap items-center gap-3 p-6">
               <div className="min-w-0 flex-1 basis-52 [overflow-wrap:anywhere]">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-semibold text-[#092130]">{event.project_title || "Project"}</p>
+                  <p className="font-semibold text-[#1A1A1A]">{event.project_title || "Project"}</p>
                   <StatusBadge status={event.status} />
                 </div>
-                <p className="mt-1 text-sm text-[#475569]">{updateText(event)}</p>
+                <p className="mt-1 text-sm text-[#5B6B7C]">{updateText(event)}</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 {event.status === "approved" && <Link href={messageLink(event.application_id)} className="application-action application-action-primary">Message organization</Link>}

@@ -55,9 +55,9 @@ export default function ProjectOutcomeFeedback({ projectId }: { projectId: strin
   }
 
   return (
-    <section className="rounded-xl border border-[#E2E8F0] bg-white p-5 sm:p-6" aria-labelledby="project-outcome-heading">
-      <h2 id="project-outcome-heading" className="text-xl font-bold text-[#092130]">Project outcome</h2>
-      <p className="mt-2 text-sm text-[#475569]">Your optional response helps HSF understand what organizations received from completed projects.</p>
+    <section className="hsf-card hsf-card-still p-6 sm:p-7" aria-labelledby="project-outcome-heading">
+      <h2 id="project-outcome-heading" className="text-xl font-medium tracking-tight text-[#1A1A1A]">Project outcome</h2>
+      <p className="mt-2 text-sm text-[#5B6B7C]">Your optional response helps HSF understand what organizations received from completed projects.</p>
       {!loaded && !loadError && <p role="status" className="mt-4 text-sm">Loading your response...</p>}
       {loadError && (
         <div className="mt-4 space-y-2">
@@ -68,10 +68,10 @@ export default function ProjectOutcomeFeedback({ projectId }: { projectId: strin
       {loaded && (
         <form onSubmit={save} className="mt-4 space-y-3">
           <fieldset disabled={saving} className="space-y-2">
-            <legend className="text-sm font-semibold text-[#092130]">Did this project deliver something useful for your organization?</legend>
+            <legend className="text-sm font-semibold text-[#1A1A1A]">Did this project deliver something useful for your organization?</legend>
             <div className="flex flex-wrap gap-3">
               {[true, false].map(value => (
-                <label key={String(value)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#CBD5E1] px-4 text-sm">
+                <label key={String(value)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#D9E2EC] px-4 text-sm">
                   <input
                     type="radio"
                     name="useful-outcome"
@@ -89,7 +89,7 @@ export default function ProjectOutcomeFeedback({ projectId }: { projectId: strin
           </button>
           {saveError && <p role="alert" className="text-sm text-red-700">Couldn&apos;t confirm that your response saved. Please try again.</p>}
           {confirmed && <p role="status" className="text-sm text-emerald-800">Response saved.</p>}
-          {saved !== null && !confirmed && draft === saved && <p className="text-sm text-[#475569]">You can update your saved response here.</p>}
+          {saved !== null && !confirmed && draft === saved && <p className="text-sm text-[#5B6B7C]">You can update your saved response here.</p>}
         </form>
       )}
     </section>

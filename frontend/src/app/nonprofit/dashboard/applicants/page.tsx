@@ -205,7 +205,7 @@ function ApplicantsDashboard() {
     status === "all" ? inProject.length : inProject.filter((a) => a.status === status).length;
 
   return (
-    <main className="min-h-screen bg-[#F8FAFC]">
+    <main className="hsf-page">
       <PageHeader
         eyebrow="My Projects"
         title="Applicants"
@@ -216,14 +216,14 @@ function ApplicantsDashboard() {
 
       <div className="mx-auto max-w-7xl px-6 py-12">
         {loading ? (
-          <div className="h-96 animate-pulse rounded-xl bg-white" />
+          <div className="h-96 animate-pulse rounded-[12px] bg-white" />
         ) : error && projects.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-red-200 bg-white py-20 text-center">
-            <h2 className="text-lg font-semibold text-[#092130]">Couldn&apos;t load applicants</h2>
+          <div className="flex flex-col items-center justify-center rounded-[12px] border border-red-200 bg-white py-20 text-center">
+            <h2 className="text-lg font-semibold text-[#1A1A1A]">Couldn&apos;t load applicants</h2>
             <p role="alert" className="mt-2 max-w-md text-sm text-red-700">
               {error}
             </p>
-            <p className="mt-2 max-w-md text-sm text-[#475569]">
+            <p className="mt-2 max-w-md text-sm text-[#5B6B7C]">
               This is a temporary problem loading your projects. Your listings were not removed.
             </p>
             <button
@@ -242,17 +242,17 @@ function ApplicantsDashboard() {
               </div>
             )}
 
-            <div className="mb-6 flex flex-col gap-4 rounded-xl border border-[#E2E8F0] bg-white p-4 md:flex-row md:items-center md:justify-between">
-              <div className="flex flex-wrap gap-2">
+            <div className="mb-6 flex flex-col gap-4 border-b border-[#D9E2EC] pb-4 md:flex-row md:items-center md:justify-between">
+              <div className="flex flex-wrap gap-1">
                 {STATUS_FILTERS.map((s) => (
                   <button
                     key={s}
                     type="button"
                     onClick={() => setStatusFilter(s)}
-                    className={`rounded-full px-3 py-1.5 text-sm font-semibold transition ${
+                    className={`rounded-[8px] px-3 py-1.5 text-sm font-semibold transition ${
                       statusFilter === s
-                        ? "bg-[#114160] text-white"
-                        : "bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]"
+                        ? "bg-[#4A0E99] text-white"
+                        : "text-[#114160] hover:bg-[#EDE9FF] hover:text-[#4A0E99]"
                     }`}
                   >
                     {s === "all" ? "All" : STATUS_LABELS[s]} ({countFor(s)})
@@ -262,7 +262,7 @@ function ApplicantsDashboard() {
               <select
                 value={projectFilter}
                 onChange={(e) => setProjectFilter(e.target.value)}
-                className="rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm font-medium text-[#0F172A] outline-none focus:border-[#114160]"
+                className="hsf-input !w-auto"
               >
                 <option value="all">All projects</option>
                 {projects.map((p) => (
@@ -274,9 +274,9 @@ function ApplicantsDashboard() {
             </div>
 
             {projects.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#CBD5E1] bg-white py-20 text-center">
-                <h2 className="text-lg font-semibold text-[#092130]">No projects yet</h2>
-                <p className="mt-2 text-sm text-[#475569]">Create a project so volunteers can apply to it.</p>
+              <div className="hsf-empty flex flex-col items-center justify-center px-5 py-16 text-center">
+                <h2 className="text-lg font-semibold text-[#1A1A1A]">No projects yet</h2>
+                <p className="mt-2 text-sm text-[#5B6B7C]">Create a project so volunteers can apply to it.</p>
                 <Link
                   href="/nonprofit/dashboard/edit/new"
                   className="mt-6 rounded-md bg-[#114160] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#092130]"
@@ -286,13 +286,13 @@ function ApplicantsDashboard() {
               </div>
             ) : (
               <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
-                <aside className="w-full shrink-0 rounded-xl border border-[#E2E8F0] bg-white p-6 lg:sticky lg:top-24 lg:w-80">
+                <aside className="hsf-panel w-full shrink-0 p-6 lg:sticky lg:top-24 lg:w-80">
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search by name or project..."
-                className="mb-4 w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A] outline-none transition focus:border-[#114160] focus:ring-1 focus:ring-[#114160]"
+                className="mb-4 hsf-input"
               />
               <ul className="-mx-2 space-y-1">
                 {visible.map((app) => (
@@ -305,35 +305,35 @@ function ApplicantsDashboard() {
                         setActionMessage(null);
                         void markViewed(app);
                       }}
-                      className={`w-full rounded-md border-l-4 px-3 py-3 text-left transition ${
+                      className={`w-full rounded-lg border-l-4 px-3 py-3 text-left transition ${
                         selectedId === app.id
-                          ? "border-[#4A0E99] bg-[#F8FAFC]"
-                          : "border-transparent hover:bg-[#F8FAFC]"
+                          ? "border-[#4A0E99] bg-[#EDE9FF]"
+                          : "border-transparent hover:bg-[#F6F4FF]"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <p className="text-sm font-semibold text-[#092130] line-clamp-1">
+                        <p className="text-sm font-semibold text-[#1A1A1A] line-clamp-1">
                           {app.applicant_name || "Volunteer"}
                         </p>
                         <StatusBadge status={app.status} />
                       </div>
-                      <p className="mt-0.5 text-xs font-medium text-[#475569] line-clamp-1">
+                      <p className="mt-0.5 text-xs font-medium text-[#5B6B7C] line-clamp-1">
                         {projectTitles.get(app.project_id) ?? "Project"}
                       </p>
                     </button>
                   </li>
                 ))}
                 {visible.length === 0 && (
-                  <li className="px-3 py-6 text-center text-sm text-[#94A3B8]">No applicants here yet.</li>
+                  <li className="px-3 py-6 text-center text-sm text-[#5B6B7C]">No applicants here yet.</li>
                 )}
               </ul>
             </aside>
 
-            <section className="min-h-[28rem] min-w-0 flex-1 rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-8">
+            <section className="min-h-[28rem] min-w-0 flex-1 border-t border-[#D9E2EC] pt-6 lg:border-t-0 lg:border-l lg:pl-8 lg:pt-0">
               {!selected ? (
                 <div className="flex h-full min-h-[24rem] flex-col items-center justify-center text-center">
-                  <h3 className="text-lg font-semibold text-[#092130]">Select an applicant</h3>
-                  <p className="mt-2 max-w-xs text-sm text-[#475569]">
+                  <h3 className="text-lg font-semibold text-[#1A1A1A]">Select an applicant</h3>
+                  <p className="mt-2 max-w-xs text-sm text-[#5B6B7C]">
                     Click a name in the list to view their answers and resume.
                   </p>
                 </div>
@@ -341,11 +341,8 @@ function ApplicantsDashboard() {
                 <div className="space-y-8">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="flex min-w-0 items-start gap-4">
-                      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#D3E6F2] text-xl font-bold text-[#114160]">
-                        {(selected.applicant_name || "V").charAt(0).toUpperCase()}
-                      </div>
                       <div className="min-w-0 [overflow-wrap:anywhere]">
-                        <h2 className="text-2xl font-bold text-[#092130]">
+                        <h2 className="hsf-heading text-2xl font-semibold text-[#1A1A1A]">
                           {selected.applicant_name || "Volunteer"}
                         </h2>
                         <p className="text-sm font-semibold text-[#114160]">
@@ -358,7 +355,7 @@ function ApplicantsDashboard() {
                             </p>
                           ) : sharedContacts[selected.id] ? (
                             <>
-                              <p className="break-all text-sm text-[#475569]">
+                              <p className="break-all text-sm text-[#5B6B7C]">
                                 {sharedContacts[selected.id]}
                               </p>
                               <a
@@ -369,7 +366,7 @@ function ApplicantsDashboard() {
                               </a>
                             </>
                           ) : (
-                            <p className="text-sm text-[#64748B]">
+                            <p className="text-sm text-[#5B6B7C]">
                               Contact email not shared
                             </p>
                           )}
@@ -378,20 +375,20 @@ function ApplicantsDashboard() {
                     </div>
                     <div className="text-right">
                       <StatusBadge status={selected.status} />
-                      <p className="mt-2 text-xs text-[#64748B]">
+                      <p className="mt-2 text-xs text-[#5B6B7C]">
                         Applied {new Date(selected.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                       </p>
                     </div>
                   </div>
 
-                  <div className="border-t border-[#E2E8F0] pt-6">
-                    <h3 className="mb-4 text-lg font-bold text-[#092130]">Answers</h3>
+                  <div className="border-t border-[#D9E2EC] pt-6">
+                    <h3 className="mb-4 text-lg font-bold text-[#1A1A1A]">Answers</h3>
                     {selected.answers?.length ? (
-                      <div className="space-y-4">
+                      <div className="divide-y divide-[#D9E2EC] border-t border-[#D9E2EC]">
                         {selected.answers.map((answer, i) => (
-                          <div key={i} className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
-                            <p className="mb-2 text-sm font-semibold text-[#092130]">{answer.q}</p>
-                            <p className="whitespace-pre-line text-sm leading-6 text-[#475569] [overflow-wrap:anywhere]">{answer.a}</p>
+                          <div key={i} className="py-4">
+                            <p className="mb-1 text-sm font-semibold text-[#1A1A1A]">{answer.q}</p>
+                            <p className="whitespace-pre-line text-sm leading-6 text-[#5B6B7C] [overflow-wrap:anywhere]">{answer.a}</p>
                           </div>
                         ))}
                       </div>
@@ -407,10 +404,10 @@ function ApplicantsDashboard() {
                     <div role="status" className="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700">{actionMessage}</div>
                   )}
                   {updatingId === selected.id && (
-                    <p role="status" className="text-sm text-[#475569]">Saving decision...</p>
+                    <p role="status" className="text-sm text-[#5B6B7C]">Saving decision...</p>
                   )}
 
-                  <div role="group" aria-label="Application decision and resume actions" className="grid grid-cols-1 gap-3 border-t border-[#E2E8F0] pt-6 sm:grid-cols-2 xl:grid-cols-3">
+                  <div role="group" aria-label="Application decision and resume actions" className="grid grid-cols-1 gap-3 border-t border-[#D9E2EC] pt-6 sm:grid-cols-2 xl:grid-cols-3">
                     <button
                       type="button"
                       disabled={updatingId !== null || selected.status === "approved"}

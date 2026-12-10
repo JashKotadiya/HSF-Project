@@ -33,7 +33,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={`${openSans.variable} ${workSans.variable}`}>
-      <body className="bg-[#F8FAFC] text-[#0F172A] antialiased">
+      <body className="antialiased">
         <AuthProvider>
           <PushAccountSync />
           <Navbar />

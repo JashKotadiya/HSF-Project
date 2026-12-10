@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import supabase from "@/lib/supabase";
@@ -55,41 +56,43 @@ export default function Navbar() {
   const currentHref = activeHref(pathname, links);
 
   return (
-    <nav className="sticky top-0 z-50 w-full border-b border-[#E2E8F0] bg-white/80 px-4 backdrop-blur-md sm:px-6">
-      <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-3 py-3">
-        <Link href={homeHref} className="flex items-center gap-3">
-          <span className="text-xl font-extrabold tracking-tight text-[#092130]">
+    <nav aria-label="Main navigation" className="hsf-nav">
+      <div className="hsf-shell flex min-h-16 flex-wrap items-center justify-between gap-x-2 gap-y-0 py-2 sm:gap-x-4 lg:flex-nowrap lg:py-0">
+        <Link href={homeHref} className="flex min-w-0 shrink-0 items-center gap-2.5">
+          <Image src="/hsf-cube.webp" alt="" width={29} height={32} style={{ width: "auto", height: "auto" }} />
+          <span className="hsf-heading text-base font-semibold text-[#4A0E99] sm:text-lg">
             Human Service Forum
           </span>
           {role === "nonprofit" && (
-            <span className="hidden rounded-full bg-[#EDE9FF] px-2.5 py-0.5 text-xs font-semibold text-[#4A0E99] sm:inline">
+            <span className="hidden text-xs font-medium text-[#5B6B7C] xl:inline">
               Organization
             </span>
           )}
         </Link>
 
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+        <div className={links.length ? "hsf-nav-links" : "flex items-center"}>
           {loading ? (
-            <div className="h-9 w-24 animate-pulse rounded-md bg-[#F1F5F9]" />
+            <div className="h-8 w-20 animate-pulse rounded-[8px] bg-[#F7F8FB]" />
           ) : (
             <>
-              {links.map((link) => (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  aria-current={currentHref === link.href ? "page" : undefined}
-                  className={`text-sm font-semibold transition hover:text-[#114160] ${
-                    currentHref === link.href ? "text-[#114160]" : "text-[#475569]"
-                  }`}
-                >
-                  {link.label}
-                </Link>
-              ))}
+              {links.map((link) => {
+                const active = currentHref === link.href;
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    aria-current={active ? "page" : undefined}
+                    className="hsf-nav-link"
+                  >
+                    {link.label}
+                  </Link>
+                );
+              })}
 
               {user ? (
                 <button
                   onClick={handleSignOut}
-                  className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2 text-sm font-semibold text-[#092130] transition hover:bg-[#E2E8F0]"
+                  className="application-action application-action-secondary whitespace-nowrap"
                 >
                   Sign Out
                 </button>
@@ -97,7 +100,7 @@ export default function Navbar() {
                 pathname !== "/" && (
                   <Link
                     href="/"
-                    className="rounded-md bg-[#114160] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#092130]"
+                    className="application-action application-action-primary whitespace-nowrap"
                   >
                     Log In
                   </Link>

@@ -19,7 +19,7 @@ export default async function ProjectsPage() {
   const projects: Project[] = posts || [];
 
   return (
-    <main className="min-h-screen bg-[#F8FAFC]">
+    <main className="hsf-page">
       <PageHeader
         title="Find a Project"
         subtitle="Use your skills to support nonprofits and causes you care about. Browse our open volunteer opportunities below."

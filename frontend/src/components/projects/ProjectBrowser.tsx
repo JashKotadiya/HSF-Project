@@ -155,6 +155,7 @@ export default function ProjectBrowser({ projects }: { projects: Project[] }) {
   }, [requestKey, ready, waitingForInterests, interestSearchError]);
   const currentResults = ready && !waitingForInterests && !interestSearchError && results?.key === requestKey ? results : null;
   const visible = currentResults?.rows ?? [];
+  const listed = visible;
   const hasNextPage = currentResults?.hasNext ?? false;
   const projectsError = currentResults?.error ?? false;
   const loadingProjects = !interestSearchError && (!ready || waitingForInterests || !currentResults);
@@ -186,11 +187,11 @@ export default function ProjectBrowser({ projects }: { projects: Project[] }) {
         />
       </aside>
 
-      <div className="flex-1">
+      <div className="min-w-0 flex-1">
         {ownApplications?.error && (
-          <div role="alert" className="mb-6 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <div role="alert" className="mb-6 border border-[#F1C6C6] bg-white px-3 py-2 text-sm text-[#9B1C1C]">
             Couldn&apos;t load your application statuses. You can still view project details.
-            <button type="button" onClick={() => setApplicationRetry((value) => value + 1)} className="ml-2 font-semibold underline">
+            <button type="button" onClick={() => setApplicationRetry((value) => value + 1)} className="ml-2 hsf-link">
               Retry
             </button>
           </div>
@@ -203,29 +204,29 @@ export default function ProjectBrowser({ projects }: { projects: Project[] }) {
         />
 
         {projectsError && (
-          <div role="alert" className="mb-6 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <div role="alert" className="mb-6 border border-[#F1C6C6] bg-white px-3 py-2 text-sm text-[#9B1C1C]">
             Couldn&apos;t load projects for the selected filters.
-            <button type="button" onClick={() => setRetry((value) => value + 1)} className="ml-2 font-semibold underline">
+            <button type="button" onClick={() => setRetry((value) => value + 1)} className="ml-2 hsf-link">
               Retry
             </button>
           </div>
         )}
 
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-xl font-bold text-[#092130]">
-              {loadingProjects ? "Loading projects..." : projectsError || interestSearchError ? "Projects unavailable" : `${visible.length} ${visible.length === 1 ? "project" : "projects"} on this page`}
+            <h2 className="hsf-heading text-xl font-semibold text-[#1A1A1A]">
+              {loadingProjects ? "Loading projects..." : projectsError || interestSearchError ? "Projects unavailable" : `${listed.length} ${listed.length === 1 ? "project" : "projects"} on this page`}
             </h2>
             {useMyInterests && savedInterests.length > 0 && (
-              <p className="mt-1 text-xs text-[#475569]">Filtering with your saved interests: {savedInterests.join(", ")}</p>
+              <p className="mt-1 text-xs text-[#5B6B7C]">Filtering with your saved interests: {savedInterests.join(", ")}</p>
             )}
           </div>
           <label className="flex items-center gap-2">
-            <span className="text-sm font-medium text-[#475569]">Sort by:</span>
+            <span className="text-sm font-medium text-[#5B6B7C]">Sort by:</span>
             <select
               value={sort}
               onChange={(e) => setBrowser(current => ({ ...current, sort: e.target.value as Sort, page: 0 }))}
-              className="rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-medium text-[#0F172A] outline-none focus:border-[#114160]"
+              className="hsf-input !w-auto py-1.5"
             >
               <option value="newest">Most Recent</option>
               <option value="oldest">Oldest</option>
@@ -234,23 +235,23 @@ export default function ProjectBrowser({ projects }: { projects: Project[] }) {
         </div>
 
         {loadingProjects ? (
-          <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+          <div className="space-y-3">
             {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div key={i} className="h-72 animate-pulse rounded-xl bg-white" />
+              <div key={i} className="h-24 animate-pulse rounded-[18px] bg-[#E5E8F6]" />
             ))}
           </div>
-        ) : projectsError || interestSearchError ? null : visible.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#CBD5E1] bg-white py-24 text-center">
-            <p className="text-lg font-medium text-[#092130]">
+        ) : projectsError || interestSearchError ? null : listed.length === 0 ? (
+          <div className="hsf-empty px-6 py-14">
+            <p className="hsf-heading text-base font-semibold text-[#1A1A1A]">
               No projects match your filters.
             </p>
-            <p className="mt-2 text-sm text-[#475569]">
+            <p className="mt-1 text-sm text-[#5B6B7C]">
               Try a different search or clear some filters.
             </p>
           </div>
         ) : (
-          <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-            {visible.map((project) => (
+          <div className="space-y-3">
+            {listed.map((project) => (
               <ProjectCard
                 key={project.id}
                 project={project}
@@ -267,16 +268,16 @@ export default function ProjectBrowser({ projects }: { projects: Project[] }) {
               type="button"
               onClick={() => setBrowser(current => ({ ...current, page: Math.max(0, current.page - 1) }))}
               disabled={page === 0}
-              className="rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-semibold text-[#114160] disabled:cursor-not-allowed disabled:opacity-50"
+              className="application-action application-action-secondary"
             >
               Previous
             </button>
-            <span className="text-sm text-[#475569]">Page {page + 1}</span>
+            <span className="text-sm text-[#5B6B7C]">Page {page + 1}</span>
             <button
               type="button"
               onClick={() => setBrowser(current => ({ ...current, page: current.page + 1 }))}
               disabled={!hasNextPage}
-              className="rounded-md border border-[#114160] bg-[#114160] px-3 py-1.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+              className="application-action application-action-primary"
             >
               Next
             </button>

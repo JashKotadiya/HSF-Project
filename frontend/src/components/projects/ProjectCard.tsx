@@ -4,12 +4,14 @@ import { getSkills, Project } from "@/lib/projects";
 import StatusBadge from "@/components/applications/StatusBadge";
 import type { ApplicationStatus } from "@/lib/applications";
 
-export default function ProjectCard({ project, applicationStatus, checkingApplication, applicationError, detailsHref }: {
+export default function ProjectCard({ project, applicationStatus, checkingApplication, applicationError, detailsHref, recommended = false, matchReasons = [] }: {
   project: Project;
   applicationStatus?: ApplicationStatus;
   checkingApplication?: boolean;
   applicationError?: boolean;
   detailsHref?: string;
+  recommended?: boolean;
+  matchReasons?: readonly string[];
 }) {
   const { id, title, content, cause, location, created_at } = project;
   const organizationName = project.organization_name || "Partner Organization";
@@ -19,69 +21,90 @@ export default function ProjectCard({ project, applicationStatus, checkingApplic
     ? formatDistanceToNow(new Date(created_at), { addSuffix: true })
     : "Recently";
 
+  const actionHref = applicationStatus ? "/volunteer/projects" : detailsHref ?? `/projects/${id}`;
+  const actionLabel = applicationStatus
+    ? "View My Application"
+    : checkingApplication || applicationError
+      ? "View Details"
+      : "View & Apply";
+
   return (
-    <div className="flex flex-col overflow-hidden rounded-xl border border-[#E2E8F0] bg-white transition hover:shadow-md">
-      <div className="flex-1 p-6">
-        <div className="mb-2 flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2">
-            {project.logo_url && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={project.logo_url} alt="" className="h-6 w-6 shrink-0 rounded object-cover" />
+    <article className={recommended
+      ? "px-4 py-4 sm:px-5"
+      : "hsf-panel px-4 py-5 transition-colors hover:border-[#B5A4F1] sm:px-6"}>
+      <div className="flex items-start gap-3 sm:gap-5">
+        {project.logo_url && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={project.logo_url}
+            src={project.logo_url}
+            alt=""
+            width={96}
+            height={96}
+            loading="lazy"
+            decoding="async"
+            onError={(event) => { event.currentTarget.hidden = true; }}
+            className="size-16 shrink-0 rounded-2xl border border-[#D9DFF0] bg-[#F8FAFC] object-cover sm:size-24"
+          />
+        )}
+        <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:gap-4 sm:items-start sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="text-xs font-medium text-[#5B6B7C] line-clamp-1">
+                {organizationName}
+              </span>
+              <span className="text-xs text-[#5B6B7C]">{timeAgo}</span>
+              {(location || cause) && (
+                <span className="text-xs text-[#5B6B7C] [overflow-wrap:anywhere]">
+                  {[location || "Remote", cause].filter(Boolean).join(" · ")}
+                </span>
+              )}
+            </div>
+
+            <h3 className="hsf-heading text-xl font-semibold text-[#092130] line-clamp-2 [overflow-wrap:anywhere]">
+              {title}
+            </h3>
+
+            {(applicationStatus || checkingApplication) && (
+              <div className="mt-1 flex items-center gap-2">
+                {applicationStatus ? (
+                  <>
+                    <span className="text-xs text-[#5B6B7C]">Your application</span>
+                    <StatusBadge status={applicationStatus} />
+                  </>
+                ) : (
+                  <p role="status" className="text-xs text-[#5B6B7C]">Checking your application...</p>
+                )}
+              </div>
             )}
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B] line-clamp-1">
-              {organizationName}
-            </span>
+
+            <p className="mt-2 max-w-[65ch] text-sm leading-relaxed text-[#5B6B7C] line-clamp-2">
+              {content || "No description provided yet."}
+            </p>
+
+            {skills.length > 0 && (
+              <p className="mt-2 text-xs text-[#5B6B7C]">
+                {skills.slice(0, 4).join(" · ")}
+                {skills.length > 4 ? ` · +${skills.length - 4} more` : ""}
+              </p>
+            )}
+            {matchReasons.length > 0 && (
+              <ul aria-label="Why this project was recommended" className="mt-2 flex flex-wrap gap-x-4 gap-y-0.5 text-xs leading-5 text-[#4C5D72]">
+                {matchReasons.map((reason) => <li key={reason}>{reason}</li>)}
+              </ul>
+            )}
           </div>
-          <span className="shrink-0 text-xs font-medium text-[#64748B]">{timeAgo}</span>
-        </div>
 
-        <h3 className="mb-2 text-xl font-bold text-[#092130] line-clamp-2 [overflow-wrap:anywhere]">{title}</h3>
-
-        {applicationStatus && (
-          <div className="mb-4 flex items-center gap-2">
-            <span className="text-xs font-medium text-[#475569]">Your application</span>
-            <StatusBadge status={applicationStatus} />
-          </div>
-        )}
-        {checkingApplication && (
-          <p role="status" className="mb-4 text-xs text-[#64748B]">Checking your application...</p>
-        )}
-
-        <p className="mb-4 text-sm leading-relaxed text-[#475569] line-clamp-3">
-          {content || "No description provided yet."}
-        </p>
-
-        <div className="flex flex-wrap gap-2">
-          {skills.slice(0, 3).map((skill) => (
-            <span
-              key={skill}
-              className="inline-flex items-center rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-xs font-medium text-[#475569]"
+          <div className="shrink-0 sm:pt-1">
+            <Link
+              href={actionHref}
+              className={`application-action ${applicationStatus ? "application-action-secondary" : "application-action-primary"}`}
             >
-              {skill}
-            </span>
-          ))}
-          {skills.length > 3 && (
-            <span className="inline-flex items-center rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-xs font-medium text-[#475569]">
-              +{skills.length - 3} more
-            </span>
-          )}
-          {cause && (
-            <span className="inline-flex items-center rounded-full border border-[#D3E6F2] bg-[#F8FAFC] px-2.5 py-0.5 text-xs font-medium text-[#114160]">
-              {cause}
-            </span>
-          )}
+              {actionLabel}
+            </Link>
+          </div>
         </div>
       </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] bg-[#F8FAFC] px-6 py-4">
-        <span className="text-xs font-medium text-[#64748B] [overflow-wrap:anywhere]">{location || "Remote"}</span>
-        <Link
-          href={applicationStatus ? "/volunteer/projects" : detailsHref ?? `/projects/${id}`}
-          className={`application-action ${applicationStatus ? "application-action-secondary" : "application-action-primary"}`}
-        >
-          {applicationStatus ? "View My Application" : checkingApplication || applicationError ? "View Details" : "View & Apply"}
-        </Link>
-      </div>
-    </div>
+    </article>
   );
 }

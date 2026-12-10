@@ -17,35 +17,38 @@ export default function TutorialGuidePage() {
   const roles: AppRole[] = role === "nonprofit" ? ["nonprofit", "volunteer"] : ["volunteer", "nonprofit"];
 
   return (
-    <main className="min-h-screen bg-[#F8FAFC]">
+    <main className="hsf-page">
       <PageHeader title="Help guide" subtitle="The main tasks on Human Service Forum, step by step." />
       <div className="mx-auto max-w-3xl space-y-12 px-6 py-12">
-        <p className="text-sm text-[#475569]">
+        <p className="text-sm text-[#5B6B7C]">
           This is the same guide as the guided tour, as plain text. To take the tour, use the Tour & help button at the bottom left of the
           page. Nothing in this guide applies, messages or changes anything for you.
         </p>
 
         {roles.map((guideRole) => (
           <section key={guideRole} aria-labelledby={`guide-${guideRole}`}>
-            <h2 id={`guide-${guideRole}`} className="text-2xl font-bold text-[#092130]">
+            <h2 id={`guide-${guideRole}`} className="text-2xl font-bold text-[#1A1A1A]">
               {ROLE_LABELS[guideRole]}
             </h2>
             <ol className="mt-6 space-y-6">
               {stepsForRole(guideRole)
                 .filter((step) => step.where)
                 .map((step, number) => (
-                  <li key={step.id} className="rounded-xl border border-[#E2E8F0] bg-white p-5">
-                    <h3 className="text-lg font-bold text-[#092130]">
-                      {number + 1}. {step.title}
+                  <li key={step.id} className="hsf-card flex gap-4 p-6">
+                    <span className="hsf-icon-well hsf-pill-metric">{number + 1}</span>
+                    <div className="min-w-0">
+                    <h3 className="text-lg font-medium tracking-tight text-[#1A1A1A]">
+                      {step.title}
                     </h3>
-                    <p className="mt-2 text-[#334155]">{step.body}</p>
+                    <p className="mt-2 text-sm leading-6 text-[rgba(26,26,26,0.62)]">{step.body}</p>
                     {step.where && (
                       <p className="mt-3 text-sm">
-                        <Link href={step.where.href} className="font-semibold text-[#4A0E99] underline">
+                        <Link href={step.where.href} className="hsf-link">
                           Go to {step.where.label}
                         </Link>
                       </p>
                     )}
+                    </div>
                   </li>
                 ))}
             </ol>
