@@ -7,7 +7,6 @@ import RecommendedProjects from "@/components/projects/RecommendedProjects";
 import { useAuth } from "@/components/auth/AuthProvider";
 import supabase from "@/lib/supabase";
 import type { ApplicationStatus } from "@/lib/applications";
-import { matchingDemoProjects } from "@/lib/demoProjects";
 import { getSkills, Project } from "@/lib/projects";
 import { stringList, useCauseCategories, useVolunteerInterests } from "@/lib/interests";
 
@@ -156,15 +155,7 @@ export default function ProjectBrowser({ projects }: { projects: Project[] }) {
   }, [requestKey, ready, waitingForInterests, interestSearchError]);
   const currentResults = ready && !waitingForInterests && !interestSearchError && results?.key === requestKey ? results : null;
   const visible = currentResults?.rows ?? [];
-  const showcase = page === 0 && currentResults && !currentResults.error
-    ? matchingDemoProjects({
-        search: filters.search,
-        status: filters.status,
-        causes: [...filters.causes, ...(useMyInterests ? savedInterests : [])],
-        skills: filters.skills,
-      })
-    : [];
-  const listed = [...showcase, ...visible];
+  const listed = visible;
   const hasNextPage = currentResults?.hasNext ?? false;
   const projectsError = currentResults?.error ?? false;
   const loadingProjects = !interestSearchError && (!ready || waitingForInterests || !currentResults);

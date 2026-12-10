@@ -2,7 +2,6 @@ import supabase from "@/lib/supabase";
 import PageHeader from "@/components/layout/PageHeader";
 import ProjectDetail from "@/components/projects/ProjectDetail";
 import ApplyAction from "@/components/applications/ApplyAction";
-import { findDemoProject } from "@/lib/demoProjects";
 import type { Project } from "@/lib/projects";
 
 export const revalidate = 0;
@@ -15,7 +14,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     .eq("id", id)
     .eq("status", "Active")
     .maybeSingle();
-  const project = (data as Project | null) ?? findDemoProject(id);
+  const project = data as Project | null;
 
   if (!project) {
     return (
