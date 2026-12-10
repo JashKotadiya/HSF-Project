@@ -18,7 +18,7 @@ import { resumeValidationError, uploadResume } from "@/lib/resumeUpload";
 const REJECTED_INSERT = /^(22|23|42)[A-Z0-9]{3}$/;
 
 const inputClass =
-  "w-full rounded-md border border-[#CBD5E1] bg-white px-4 py-3 text-sm text-[#0F172A] outline-none transition focus:border-[#114160] focus:ring-2 focus:ring-[#D3E6F2]";
+  "hsf-input";
 
 export default function ApplicationForm({
   projectId,
@@ -58,7 +58,7 @@ export default function ApplicationForm({
     void fetchExistingApplication().then((application) => {
       setExistingStatus(application?.status ?? null);
       setCheckingExisting(false);
-    });
+    }).catch(() => setCheckingExisting(false));
   }, [userId, fetchExistingApplication]);
 
   const handleAnswerChange = (index: number, value: string) => {
@@ -176,16 +176,16 @@ export default function ApplicationForm({
   };
 
   if (checkingExisting) {
-    return <div className="h-96 animate-pulse rounded-xl border border-[#E2E8F0] bg-white" />;
+    return <div className="hsf-panel h-96 animate-pulse" />;
   }
 
   if (submitted || existingStatus) {
     return (
-      <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 text-center [overflow-wrap:anywhere] sm:p-8">
-        <h2 className="text-2xl font-bold text-[#092130]">
+      <div className="hsf-panel p-6 text-center [overflow-wrap:anywhere] sm:p-7">
+        <h2 className="text-2xl font-bold text-[#1A1A1A]">
           {submitted ? "Application submitted!" : "You've already applied"}
         </h2>
-        <p className="mt-2 text-sm text-[#475569]">
+        <p className="mt-2 text-sm text-[#5B6B7C]">
           {submitted
             ? `${projectTitle} will review your application. You can track it in My Projects.`
             : `Your application to ${projectTitle} is on file.`}
@@ -213,14 +213,14 @@ export default function ApplicationForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-8">
-      <section className="rounded-xl border border-[#E2E8F0] bg-white">
-        <div className="border-b border-[#E2E8F0] px-6 py-5">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+      <section className="hsf-panel">
+        <div className="hsf-panel-heading border-b border-[#D9DFF0] px-6 py-5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#5B6B7C]">
             PROJECT SUMMARY
           </p>
-          <h2 className="mt-2 text-2xl font-bold text-[#092130] [overflow-wrap:anywhere]">{projectTitle}</h2>
+          <h2 className="mt-2 text-2xl font-bold text-[#1A1A1A] [overflow-wrap:anywhere]">{projectTitle}</h2>
           {projectSummary && (
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-[#475569] line-clamp-3">
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-[#5B6B7C] line-clamp-3">
               {projectSummary}
             </p>
           )}
@@ -229,7 +229,7 @@ export default function ApplicationForm({
         <div className="space-y-6 px-6 py-6">
           <div className="grid gap-6 sm:grid-cols-2">
             <div className="space-y-2">
-              <label className="block text-sm font-semibold text-[#092130]">Full name</label>
+              <label className="block text-sm font-semibold text-[#1A1A1A]">Full name</label>
               <input
                 type="text"
                 value={fullName}
@@ -239,9 +239,9 @@ export default function ApplicationForm({
               />
             </div>
             <div className="space-y-2">
-              <label className="block text-sm font-semibold text-[#092130]">Account email</label>
-              <input type="email" value={email} disabled className={`${inputClass} bg-[#F8FAFC] text-[#64748B]`} />
-              <p className="text-xs text-[#64748B]">
+              <label className="block text-sm font-semibold text-[#1A1A1A]">Account email</label>
+              <input type="email" value={email} disabled className={`${inputClass} bg-white text-[#5B6B7C]`} />
+              <p className="text-xs text-[#5B6B7C]">
                 Used for login and notifications. It is not shown to the organization.
               </p>
             </div>
@@ -249,7 +249,7 @@ export default function ApplicationForm({
 
           {APPLICATION_QUESTIONS.map((question, index) => (
             <div key={question} className="space-y-2">
-              <label className="block text-sm font-semibold text-[#092130]">{question}</label>
+              <label className="block text-sm font-semibold text-[#1A1A1A]">{question}</label>
               <textarea
                 value={answers[index]}
                 onChange={(e) => handleAnswerChange(index, e.target.value)}
@@ -261,11 +261,11 @@ export default function ApplicationForm({
           ))}
 
           <div className="space-y-2">
-            <label className="block text-sm font-semibold text-[#092130]">Upload Resume</label>
-            <div className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-4 py-4">
+            <label className="block text-sm font-semibold text-[#1A1A1A]">Upload Resume</label>
+            <div className="rounded-md border border-[#D9E2EC] bg-white px-4 py-4">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="text-sm font-medium text-[#0F172A] [overflow-wrap:anywhere]">
+                  <p className="text-sm font-medium text-[#1A1A1A] [overflow-wrap:anywhere]">
                     {resume ? resume.name : "No file selected"}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">Accepted formats: PDF, DOC, DOCX</p>
@@ -291,7 +291,7 @@ export default function ApplicationForm({
       )}
 
       <div className="flex flex-wrap items-center justify-end gap-3">
-        {isSubmitting && <p role="status" className="text-sm text-[#475569]">Uploading your resume and saving your application...</p>}
+        {isSubmitting && <p role="status" className="text-sm text-[#5B6B7C]">Uploading your resume and saving your application...</p>}
         <button
           type="submit"
           disabled={isSubmitting}

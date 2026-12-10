@@ -19,7 +19,7 @@ const EMPTY_SETTINGS: OrganizationSettings = {
     share_contact_email: false,
 };
 const CONTACT_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const inputClass = "w-full rounded-md border border-[#CBD5E1] bg-white px-4 py-3 text-sm text-[#0F172A] outline-none transition focus:border-[#114160] focus:ring-2 focus:ring-[#D3E6F2]";
+const inputClass = "hsf-input";
 function draftKey(userId: string) {
     return `hsf-nonprofit-settings-draft-${userId}`;
 }
@@ -287,19 +287,19 @@ export default function NonprofitSettingsPage() {
         }
     }
     if (authLoading) {
-        return (<main className="min-h-screen bg-[#F8FAFC]">
+        return (<main className="hsf-page">
         <div className="mx-auto max-w-3xl px-6 py-16">
-          <div className="h-80 animate-pulse rounded-xl bg-white"/>
+          <div className="h-80 animate-pulse rounded-[12px] bg-white"/>
         </div>
       </main>);
     }
     if (!user || role !== "nonprofit") {
-        return (<main className="min-h-screen bg-[#F8FAFC]">
+        return (<main className="hsf-page">
         <div className="mx-auto max-w-3xl px-6 py-16">
-          <h1 className="text-2xl font-bold text-[#092130]">
+          <h1 className="text-2xl font-bold text-[#1A1A1A]">
             Access restricted
           </h1>
-          <p className="mt-3 text-[#475569]">
+          <p className="mt-3 text-[#5B6B7C]">
             Organization settings are only available to
             signed-in nonprofit accounts.
           </p>
@@ -310,23 +310,23 @@ export default function NonprofitSettingsPage() {
       </main>);
     }
     if (loading) {
-        return (<main className="min-h-screen bg-[#F8FAFC]">
+        return (<main className="hsf-page">
       <div className="mx-auto max-w-3xl px-6 py-16">
-        <div className="h-80 animate-pulse rounded-xl bg-white"/>
+        <div className="h-80 animate-pulse rounded-[12px] bg-white"/>
       </div>
     </main>);
     }
     if (loadedUserId !== userId) {
-        return (<main className="min-h-screen bg-[#F8FAFC]">
+        return (<main className="hsf-page">
       <div className="mx-auto max-w-3xl px-6 py-16">
-        <div className="rounded-xl border border-[#E2E8F0] bg-white p-8 shadow-sm">
-          <h1 className="text-xl font-bold text-[#092130]">
+        <div className="hsf-panel p-7">
+          <h1 className="text-xl font-bold text-[#1A1A1A]">
             Unable to load organization settings
           </h1>
           <p role="alert" className="mt-3 text-sm text-red-700">
             {error ?? "Your organization information could not be loaded."}
           </p>
-          <p className="mt-3 text-sm text-[#64748B]">
+          <p className="mt-3 text-sm text-[#5B6B7C]">
             Your saved organization information has not been changed.
             Please retry before editing your settings.
           </p>
@@ -337,15 +337,15 @@ export default function NonprofitSettingsPage() {
       </div>
     </main>);
     }
-    return (<main className="min-h-screen bg-[#F8FAFC]">
+    return (<main className="hsf-page">
       <PageHeader title="Organization Settings" subtitle="Manage the information that represents your nonprofit organization."/>
       <div className="mx-auto max-w-3xl px-6 py-12">
-        <form onSubmit={handleSave} className="space-y-8 rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-sm sm:p-8">
-          <div className="border-b border-[#E2E8F0] pb-5">
-            <h2 className="text-xl font-bold text-[#092130]">
+        <form onSubmit={handleSave} className="hsf-panel space-y-8 p-6 sm:p-7">
+          <div className="border-b border-[#D9E2EC] pb-5">
+            <h2 className="text-xl font-bold text-[#1A1A1A]">
               Organization Information
             </h2>
-            <p className="mt-2 text-sm text-[#64748B]">
+            <p className="mt-2 text-sm text-[#5B6B7C]">
               Keep your nonprofit&apos;s details accurate and
             </p>
           </div>
@@ -360,7 +360,7 @@ export default function NonprofitSettingsPage() {
                 <p className="text-sm font-semibold text-[#4A0E99]">
                   Unsaved changes
                 </p>
-                <p className="mt-1 text-xs text-[#64748B]">
+                <p className="mt-1 text-xs text-[#5B6B7C]">
                   Your draft is preserved when you switch pages.
                   Click Save Changes to update your organization.
                 </p>
@@ -370,34 +370,34 @@ export default function NonprofitSettingsPage() {
               </button>
             </div>)}
           <div>
-            <label htmlFor="organization-name" className="mb-2 block text-sm font-semibold text-[#092130]">
+            <label htmlFor="organization-name" className="mb-2 block text-sm font-semibold text-[#1A1A1A]">
               Organization Name *
             </label>
             <input id="organization-name" className={inputClass} value={settings.organization_name} onChange={(event) => updateField("organization_name", event.target.value)} placeholder="Enter your organization's name" required maxLength={150} disabled={saving || loadedUserId !== userId}/>
           </div>
           <div>
-            <label htmlFor="mission-statement" className="mb-2 block text-sm font-semibold text-[#092130]">
+            <label htmlFor="mission-statement" className="mb-2 block text-sm font-semibold text-[#1A1A1A]">
               Mission Statement *
             </label>
             <textarea id="mission-statement" className={`${inputClass} min-h-32 resize-y`} value={settings.mission_statement} onChange={(event) => updateField("mission_statement", event.target.value)} placeholder="What is your organization's mission?" required maxLength={1000} disabled={saving}/>
-            <p className="mt-2 text-xs text-[#64748B]">
+            <p className="mt-2 text-xs text-[#5B6B7C]">
               Describe the purpose and goals of your nonprofit.
             </p>
           </div>
           <div>
-            <label htmlFor="description" className="mb-2 block text-sm font-semibold text-[#092130]">
+            <label htmlFor="description" className="mb-2 block text-sm font-semibold text-[#1A1A1A]">
               Organization Description
             </label>
             <textarea id="description" className={`${inputClass} min-h-40 resize-y`} value={settings.description} onChange={(event) => updateField("description", event.target.value)} placeholder="Tell volunteers more about your organization, its work, and its impact." maxLength={3000} disabled={saving}/>
           </div>
-          <div className="border-t border-[#E2E8F0] pt-6">
-            <h3 className="text-lg font-bold text-[#092130]">Contact Preferences</h3>
-            <p className="mt-2 text-sm text-[#64748B]">
+          <div className="border-t border-[#D9E2EC] pt-6">
+            <h3 className="text-lg font-bold text-[#1A1A1A]">Contact Preferences</h3>
+            <p className="mt-2 text-sm text-[#5B6B7C]">
               Choose whether volunteers who apply to your projects can contact your organization by email.
             </p>
           </div>
           <div>
-            <label htmlFor="contact-email" className="mb-2 block text-sm font-semibold text-[#092130]">
+            <label htmlFor="contact-email" className="mb-2 block text-sm font-semibold text-[#1A1A1A]">
               Contact Email (Optional)
             </label>
             <input
@@ -410,11 +410,11 @@ export default function NonprofitSettingsPage() {
               maxLength={254}
               disabled={saving}
             />
-            <p className="mt-2 text-xs text-[#64748B]">
+            <p className="mt-2 text-xs text-[#5B6B7C]">
               This is separate from your login email. Providing a contact email is completely optional.
             </p>
           </div>
-          <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-5">
+          <div className="rounded-lg border border-[#D9E2EC] bg-white p-5">
             <label className="flex cursor-pointer items-start gap-3">
               <input
                 type="checkbox"
@@ -424,20 +424,20 @@ export default function NonprofitSettingsPage() {
                 className="mt-1 h-4 w-4 accent-[#114160]"
               />
               <span>
-                <span className="block text-sm font-semibold text-[#092130]">
+                <span className="block text-sm font-semibold text-[#1A1A1A]">
                   Share my contact email with applicants
                 </span>
-                <span className="mt-1 block text-sm text-[#64748B]">
+                <span className="mt-1 block text-sm text-[#5B6B7C]">
                   When enabled, volunteers who have applied to your projects can see this address while their application is pending or approved.
                 </span>
               </span>
             </label>
           </div>
-          <p className="text-xs text-[#64748B]">
+          <p className="text-xs text-[#5B6B7C]">
             If you leave this option unchecked, your contact email will not be shown to applicants.
           </p>
-          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#E2E8F0] pt-6">
-            <Link href="/nonprofit/dashboard" className="rounded-md border border-[#CBD5E1] bg-white px-5 py-3 text-sm font-semibold text-[#092130] transition hover:bg-[#F1F5F9]">
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#D9E2EC] pt-6">
+            <Link href="/nonprofit/dashboard" className="rounded-md border border-[#D9E2EC] bg-white px-5 py-3 text-sm font-semibold text-[#1A1A1A] transition hover:bg-[#F7F8FB]">
               Back to Dashboard
             </Link>
             <button type="submit" disabled={saving || !hasChanges || loadedUserId !== userId} className="application-action application-action-primary">

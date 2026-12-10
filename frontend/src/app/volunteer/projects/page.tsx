@@ -5,7 +5,6 @@ import Link from "next/link";
 import supabase from "@/lib/supabase";
 import { useAuth } from "@/components/auth/AuthProvider";
 import PageHeader from "@/components/layout/PageHeader";
-import StatusBadge from "@/components/applications/StatusBadge";
 import type { Application } from "@/lib/applications";
 import type { Project } from "@/lib/projects";
 import { APPLICATION_STATUS_UPDATED } from "@/lib/applicationUpdates";
@@ -15,7 +14,7 @@ import ApplicationProgress, { type ConversationState, type ProjectState } from "
 
 type MyApplication = Pick<Application, "id" | "project_id" | "status" | "created_at"> & {
   viewed_at?: string | null;
-  project?: Pick<Project, "id" | "title" | "organization_name" | "location" | "status">;
+  project?: Pick<Project, "id" | "title" | "organization_name" | "status">;
   /** "failed" means the project read failed, not that the project is gone. */
   projectState: ProjectState;
   sharedContactEmail?: string | null;
@@ -72,7 +71,7 @@ export default function VolunteerProjectsPage() {
         const projectIds = [...new Set(rows.map((a) => a.project_id))];
         const [{ data: projects, error: projectsError }, contactEntries, history, conversations] = await Promise.all([
           projectIds.length
-            ? supabase.from("posts").select("id, title, organization_name, location, status").in("id", projectIds)
+            ? supabase.from("posts").select("id, title, organization_name, status").in("id", projectIds)
             : Promise.resolve({ data: [] as NonNullable<MyApplication["project"]>[], error: null }),
           Promise.all(
             rows.map(async (app) => {
@@ -114,8 +113,6 @@ export default function VolunteerProjectsPage() {
               const projectState: ProjectState = project ? "loaded" : projectsError ? "failed" : "missing";
               return { ...a, project, projectState, sharedContactEmail: contacts.get(a.id) ?? null };
             }),
-            // Likewise, a failed history read keeps this account's last loaded
-            // history. buildProgress ignores decisions that don't match the status.
             milestones: history.failed && previous?.userId === userId ? previous.milestones : history.milestones,
             historyFailed: history.failed,
             projectDetailsFailed: Boolean(projectsError),
@@ -170,7 +167,7 @@ export default function VolunteerProjectsPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#F8FAFC]">
+    <main className="hsf-page">
       <PageHeader
         title="My Projects"
         subtitle="Projects you're part of and the applications you've sent."
@@ -183,14 +180,14 @@ export default function VolunteerProjectsPage() {
           </Link>
         }
       >
-        <div className="mt-10 grid grid-cols-2 gap-4 md:w-1/2">
+        <div className="hsf-header-metrics max-w-md grid-cols-2">
           {[
             { label: "Current projects", value: counts.approved },
             { label: "Under review", value: counts.pending },
           ].map((s) => (
-            <div key={s.label} className="rounded-xl border border-white/15 bg-white/10 px-5 py-4">
-              <p className="text-3xl font-extrabold">{loading ? "–" : s.value}</p>
-              <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-[#D3E6F2]">{s.label}</p>
+            <div key={s.label}>
+              <p className="hsf-heading hsf-metric text-2xl font-semibold text-[#1A1A1A]">{loading ? "–" : s.value}</p>
+              <p className="mt-1 text-xs font-medium text-[rgba(26,26,26,0.6)]">{s.label}</p>
             </div>
           ))}
         </div>
@@ -232,21 +229,21 @@ export default function VolunteerProjectsPage() {
         )}
 
         {failed && !view ? (
-          <div role="alert" className="flex flex-col items-center justify-center rounded-xl border border-dashed border-amber-300 bg-white px-6 py-16 text-center">
-            <h2 className="text-lg font-semibold text-[#092130]">Couldn&apos;t load your applications</h2>
-            <p className="mt-2 max-w-md text-sm text-[#475569] [overflow-wrap:anywhere]">{failed.message}</p>
+          <div role="alert" className="flex flex-col items-center justify-center rounded-[12px] border border-dashed border-amber-300 bg-white px-6 py-16 text-center">
+            <h2 className="text-lg font-semibold text-[#1A1A1A]">Couldn&apos;t load your applications</h2>
+            <p className="mt-2 max-w-md text-sm text-[#5B6B7C] [overflow-wrap:anywhere]">{failed.message}</p>
             <button type="button" onClick={retry} className="application-action application-action-primary mt-6">Try again</button>
           </div>
         ) : loading ? (
-          <div role="status" aria-label="Loading your applications" className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div role="status" aria-label="Loading your applications" className="divide-y divide-[#D9E2EC] border-t border-[#D9E2EC]">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="h-40 animate-pulse rounded-xl bg-white" />
+              <div key={i} className="h-24 animate-pulse bg-[#F7F8FB]" />
             ))}
           </div>
         ) : applications.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#CBD5E1] bg-white py-20 text-center">
-            <h2 className="text-lg font-semibold text-[#092130]">You haven&apos;t applied to any projects yet</h2>
-            <p className="mt-2 max-w-md text-sm text-[#475569]">
+          <div className="hsf-empty px-6 py-14 sm:px-8">
+            <h2 className="text-lg font-semibold text-[#1A1A1A]">You haven&apos;t applied to any projects yet</h2>
+            <p className="mt-2 max-w-md text-sm text-[#5B6B7C]">
               Browse open opportunities and apply to the ones that match your skills.
             </p>
             <Link
@@ -262,21 +259,20 @@ export default function VolunteerProjectsPage() {
             if (items.length === 0 && !section.empty) return null;
             return (
               <section key={section.status}>
-                <h2 className="mb-4 text-lg font-bold text-[#475569]">
+                <h2 className="hsf-heading mb-2 text-base font-semibold text-[#1A1A1A]">
                   {section.title} ({items.length})
                 </h2>
                 {items.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-[#CBD5E1] bg-white px-6 py-8 text-center text-sm text-[#94A3B8]">
+                  <p className="border-t border-[#D9E2EC] py-6 text-sm text-[#5B6B7C]">
                     {section.empty}
                   </p>
                 ) : (
-                  <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                  <div className="space-y-3">
                     {items.map((app) => (
                       <ApplicationCard
                         key={app.id}
                         app={app}
                         milestones={view?.milestones ?? null}
-                        historyFailed={view?.historyFailed ?? false}
                         conversation={!view?.conversationIds ? "unknown" : view.conversationIds.includes(app.id) ? "exists" : "none"}
                         expanded={openIds.includes(app.id)}
                         onToggle={() => toggle(app.id)}
@@ -297,7 +293,6 @@ export default function VolunteerProjectsPage() {
 function ApplicationCard({
   app,
   milestones,
-  historyFailed,
   conversation,
   expanded,
   onToggle,
@@ -305,7 +300,6 @@ function ApplicationCard({
 }: {
   app: MyApplication;
   milestones: MilestoneEvent[] | null;
-  historyFailed: boolean;
   conversation: ConversationState;
   expanded: boolean;
   onToggle: () => void;
@@ -313,76 +307,46 @@ function ApplicationCard({
 }) {
   const project = app.project;
   const isOpen = project?.status === "Active";
+  const progress = buildProgress(app, milestones);
+  const organization = project?.organization_name?.trim();
 
   return (
-    <div id={`application-${app.id}`} className="flex scroll-mt-40 flex-col rounded-xl border border-[#E2E8F0] bg-white transition hover:shadow-md">
-      <div className="flex-1 p-6">
-        <div className="mb-2 flex items-center justify-between gap-3">
-          <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B] line-clamp-1">
-            {project?.organization_name || "Partner Organization"}
-          </span>
-          <StatusBadge status={app.status} />
-        </div>
-        <h3 className="mb-2 text-xl font-bold text-[#092130] line-clamp-2">
-          {project?.title || (app.projectState === "failed" ? "Project details couldn't load" : "Project no longer available")}
-        </h3>
-        <p className="text-xs text-[#64748B]">
-          Applied {new Date(app.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-          {project?.location ? ` · ${project.location}` : ""}
-        </p>
-
-        <ApplicationProgress
-          applicationId={app.id}
-          progress={buildProgress(app, milestones, historyFailed)}
-          project={project}
-          projectState={app.projectState}
-          conversation={conversation}
-          expanded={expanded}
-          onToggle={onToggle}
-        />
-
-        <div className="mt-4 border-t border-[#E2E8F0] pt-4">
-          <p className="mb-2 text-xs font-semibold uppercase text-[#64748B]">
-            Organization contact
+    <article id={`application-${app.id}`} className="scroll-mt-40 rounded-xl border border-[#D9DFF0] bg-white px-4 py-4 sm:px-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 flex-1">
+          <h3 className="hsf-heading text-lg font-semibold text-[#092130] [overflow-wrap:anywhere]">
+            {project?.title || (app.projectState === "failed" ? "Project details couldn't load" : "Project no longer available")}
+          </h3>
+          {organization && organization.toLowerCase() !== project?.title.trim().toLowerCase() && (
+            <p className="mt-0.5 text-sm text-[#5B6B7C] [overflow-wrap:anywhere]">{organization}</p>
+          )}
+          <p className="mt-2 text-sm font-medium text-[#304B62]">
+            {progress.headline}{project && !isOpen ? " · Project closed" : ""}
           </p>
-
-          {app.sharedContactEmail ? (
-            <div className="space-y-2">
-              <p className="break-all text-sm text-[#475569]">
-                {app.sharedContactEmail}
-              </p>
-              <a
-                href={`mailto:${app.sharedContactEmail}`}
-                className="application-action application-action-secondary"
-              >
-                Email contact
-              </a>
-            </div>
-          ) : (
-            <p className="text-sm text-[#64748B]">
-              Contact email not shared
-            </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          {app.projectState === "failed" && (
+            <button type="button" onClick={onRetry} className="application-action application-action-secondary">
+              Reload project details
+            </button>
+          )}
+          {project && isOpen && (
+            <Link href={`/projects/${project.id}`} className="application-action application-action-secondary">
+              View Project
+            </Link>
           )}
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] bg-[#F8FAFC] px-6 py-4">
-        <span className="text-xs font-medium text-[#64748B]">
-          {project ? (isOpen ? "Open project" : "Project closed") : app.projectState === "failed" ? "Details didn't load" : "No longer available"}
-        </span>
-        {app.projectState === "failed" && (
-          <button type="button" onClick={onRetry} className="application-action application-action-secondary">
-            Reload project details
-          </button>
-        )}
-        {project && isOpen && (
-          <Link
-            href={`/projects/${project.id}`}
-            className="application-action application-action-secondary"
-          >
-            View Project
-          </Link>
-        )}
-      </div>
-    </div>
+      <ApplicationProgress
+        applicationId={app.id}
+        progress={progress}
+        project={project}
+        projectState={app.projectState}
+        conversation={conversation}
+        contactEmail={app.sharedContactEmail}
+        expanded={expanded}
+        onToggle={onToggle}
+      />
+    </article>
   );
 }

@@ -64,9 +64,9 @@ export default function InterestPreferences() {
   };
 
   return (
-    <section aria-labelledby="interests-heading" className="mt-8 space-y-4 rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-sm sm:p-8">
-      <h2 id="interests-heading" className="text-xl font-bold text-[#092130]">Interests / Cause Areas</h2>
-      <p className="text-sm text-[#475569]">Choose causes you care about, then select Use my interests when browsing projects. These are separate from your technical skills.</p>
+    <section aria-labelledby="interests-heading" className="hsf-panel mt-8 space-y-4 p-6 sm:p-7">
+      <h2 id="interests-heading" className="text-xl font-bold text-[#1A1A1A]">Interests / Cause Areas</h2>
+      <p className="text-sm text-[#5B6B7C]">Choose causes you care about, then select Use my interests when browsing projects. These are separate from your technical skills.</p>
       {(saved.error || categories.error) && (
         <div role="alert" className="text-sm text-red-700">
           Couldn&apos;t load your interests.
@@ -77,14 +77,14 @@ export default function InterestPreferences() {
         <fieldset disabled={disabled} className="space-y-2">
           <legend className="sr-only">Your interests</legend>
           {stringList([...categories.categories, ...selected]).map(cause => (
-            <label key={cause} className="flex items-center gap-2 text-sm text-[#475569]">
+            <label key={cause} className="flex items-center gap-2 text-sm text-[#5B6B7C]">
               <input type="checkbox" checked={selected.includes(cause)} onChange={() => change(selected.includes(cause) ? selected.filter(value => value !== cause) : stringList([...selected, cause]))} />
               {cause}
             </label>
           ))}
         </fieldset>
       )}
-      {current?.dirty && <p className="text-sm text-[#475569]">Unsaved interest selections</p>}
+      {current?.dirty && <p className="text-sm text-[#5B6B7C]">Unsaved interest selections</p>}
       {message && <p role={message.error ? "alert" : "status"} className={message.error ? "text-sm text-red-700" : "text-sm text-green-700"}>{message.message}</p>}
       <div className="flex gap-4">
         <button type="button" disabled={disabled} onClick={() => void save()} className="rounded-md bg-[#114160] px-6 py-3 text-sm font-semibold text-white disabled:opacity-60">{savingFor === userId ? "Saving interests..." : "Save interests"}</button>

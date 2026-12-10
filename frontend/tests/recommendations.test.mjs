@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mount, json } from './helpers/components.mjs';
 
-test('volunteers see recommended projects with match reasons from the recommendation RPC', async (t) => {
+test('volunteers see recommendation reasons and uploaded project thumbnails', async (t) => {
   const ui = mount(t, 'components/projects/RecommendedProjects.tsx', {
     auth: { user: { id: 'volunteer' }, role: 'volunteer', loading: false },
     fetch: (request) => {
@@ -35,6 +35,9 @@ test('volunteers see recommended projects with match reasons from the recommenda
           cold_start: false,
         }]);
       }
+      if (request.url.pathname.endsWith('/posts')) {
+        return json([{ id: 'project-1', logo_url: 'https://storage.example.test/project.png' }]);
+      }
       return json([]);
     },
   });
@@ -43,6 +46,12 @@ test('volunteers see recommended projects with match reasons from the recommenda
   assert.match(ui.text(), /Education site/);
   assert.match(ui.text(), /Matches your interest in Education/);
   assert.match(ui.text(), /Shares 1 of your skills/);
+  const thumbnail = ui.find((node) => node.type === 'img');
+  assert.equal(thumbnail?.props.src, 'https://storage.example.test/project.png');
+  const imageRequests = ui.requests.filter((request) => request.url.pathname.endsWith('/posts'));
+  assert.equal(imageRequests.length, 1);
+  assert.equal(imageRequests[0].url.searchParams.get('id'), 'in.(project-1)');
+  assert.equal(imageRequests[0].url.searchParams.get('status'), 'eq.Active');
 });
 
 test('cold-start guidance links volunteers to their profile', async (t) => {
@@ -83,6 +92,8 @@ test('cold-start guidance links volunteers to their profile', async (t) => {
   });
   await ui.settle();
   assert.match(ui.text(), /add skills and cause interests/i);
+  assert.doesNotMatch(ui.text(), /Active opportunity/);
+  assert.equal(ui.find((node) => node.type === 'img'), undefined);
   const profileLink = ui.find((node) => node.type === 'Link' && node.props.href === '/volunteer/profile');
   assert.ok(profileLink);
 });

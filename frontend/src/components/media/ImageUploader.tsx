@@ -96,10 +96,10 @@ export default function ImageUploader({
 
   return (
     <div>
-      <span className="mb-1 block text-sm font-medium text-[#092130]">{label}</span>
+      <span className="mb-1 block text-sm font-medium text-[#1A1A1A]">{label}</span>
       <div className="flex items-center gap-4">
         <div
-          className={`flex h-20 w-20 items-center justify-center overflow-hidden border border-[#E2E8F0] bg-[#EDE9FF] ${previewShape}`}
+          className={`flex h-20 w-20 items-center justify-center overflow-hidden border border-[#D9E2EC] bg-[#EDE9FF] ${previewShape}`}
         >
           {currentUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -132,7 +132,7 @@ export default function ImageUploader({
           aria-label="Crop image"
           className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4"
         >
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+          <div className="w-full max-w-md rounded-[12px] bg-white p-5">
             <div className="relative h-72 w-full overflow-hidden rounded-lg bg-[#1A1A1A]">
               <Cropper
                 image={src}
@@ -146,7 +146,7 @@ export default function ImageUploader({
                 onCropComplete={(_, areaPixels) => setPixels(areaPixels)}
               />
             </div>
-            <label className="mt-4 block text-sm text-[#092130]">
+            <label className="mt-4 block text-sm text-[#1A1A1A]">
               Zoom
               <input
                 type="range"
@@ -164,7 +164,7 @@ export default function ImageUploader({
                 type="button"
                 onClick={close}
                 disabled={busy}
-                className="rounded-lg px-4 py-2 text-sm font-semibold text-[#475569] hover:bg-[#F1F5F9]"
+                className="rounded-lg px-4 py-2 text-sm font-semibold text-[#5B6B7C] hover:bg-[#F7F8FB]"
               >
                 Cancel
               </button>

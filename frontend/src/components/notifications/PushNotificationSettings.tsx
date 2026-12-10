@@ -17,7 +17,7 @@ const STATUS_TEXT: Record<PushState, string> = {
 
 const BUTTON = "rounded-md px-4 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2182BF] disabled:cursor-not-allowed disabled:opacity-60";
 const PRIMARY = `${BUTTON} bg-[#114160] text-white hover:bg-[#092130]`;
-const SECONDARY = `${BUTTON} border border-[#E2E8F0] bg-white text-[#092130] hover:bg-[#F1F5F9]`;
+const SECONDARY = `${BUTTON} border border-[#D9E2EC] bg-white text-[#1A1A1A] hover:bg-[#F7F8FB]`;
 
 /** Opt-in control for message push on this device. Messaging never depends on it. */
 export default function PushNotificationSettings({ userId }: { userId: string }) {
@@ -62,14 +62,14 @@ export default function PushNotificationSettings({ userId }: { userId: string })
   }, [userId]);
 
   return (
-    <section aria-labelledby="push-heading" className="mb-6 rounded-2xl border border-[#E2E8F0] bg-white p-5">
-      <h2 id="push-heading" className="text-base font-semibold text-[#092130]">Message notifications</h2>
-      <p className="mt-1 text-sm text-[#475569]">
+    <section aria-labelledby="push-heading" className="hsf-panel mb-6 p-6">
+      <h2 id="push-heading" className="text-base font-medium tracking-tight text-[#1A1A1A]">Message notifications</h2>
+      <p className="mt-1 text-sm text-[#5B6B7C]">
         Get a notification on this device when someone sends you a message. It only says you have a new
         message, not what it says. You can turn it off here at any time, and messaging works the same either way.
       </p>
 
-      <p role="status" aria-live="polite" className="mt-3 text-sm font-medium text-[#092130]">
+      <p role="status" aria-live="polite" className="mt-3 text-sm font-medium text-[#1A1A1A]">
         {state === null ? "Checking notification settings…" : STATUS_TEXT[state]}
       </p>
       {error && <p role="alert" className="mt-2 text-sm text-[#B91C1C]">{error}</p>}

@@ -29,9 +29,9 @@ export const STATUS_LABELS: Record<ApplicationStatus, string> = {
 };
 
 export const STATUS_STYLES: Record<ApplicationStatus, string> = {
-  pending: "bg-amber-100 text-amber-800",
-  approved: "bg-emerald-100 text-emerald-800",
-  rejected: "bg-slate-100 text-slate-600",
+  pending: "text-[#4A0E99]",
+  approved: "text-[#175E8F]",
+  rejected: "text-[#5B6B7C]",
 };
 
 export const SETUP_HINT =

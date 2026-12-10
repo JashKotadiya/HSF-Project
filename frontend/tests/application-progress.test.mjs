@@ -18,7 +18,7 @@ function setup(t, options = {}) {
       const path = request.url.pathname;
       if (path.endsWith('/applications')) return options.applicationsResponse?.(request) ?? json(state.applications);
       if (path.endsWith('/posts')) return options.projectsResponse?.() ?? json(projects);
-      if (path.endsWith('/rpc/get_application_contact_email')) return json([]);
+      if (path.endsWith('/rpc/get_application_contact_email')) return json(options.contactEmail ? [{ contact_email: options.contactEmail }] : []);
       if (path.endsWith('/rpc/list_my_application_milestones')) return options.milestonesResponse?.(request) ?? (state.milestones ? json(state.milestones) : missingRpc());
       if (path.endsWith('/rpc/list_conversations')) return json(state.conversations);
       throw new Error(`Unexpected request ${request.method} ${request.url}`);
@@ -30,20 +30,16 @@ function setup(t, options = {}) {
 
 const card = (ui, id = 'app-1') => ui.find(node => node.props?.id === `application-${id}`);
 const cardText = (ui, id) => ui.text(card(ui, id)).replace(/\s+/g, ' ');
-const stages = (ui, id = 'app-1') => ui.all(node => node.type === 'li', ui.find(node => node.type === 'ol' && node.props['aria-label'] === 'Application progress steps' && ui.all(n => n === node, card(ui, id)).length > 0) ?? card(ui, id))
-  .map(node => ui.text(node).replace(/\s+/g, ' ').trim());
 const toggle = (ui, id = 'app-1') => ui.all(node => node.type === 'button' && node.props['aria-controls'] === `application-timeline-${id}`)[0];
 async function expand(ui, id = 'app-1') { toggle(ui, id).props.onClick(); await ui.settle(); }
 const timeline = (ui, id = 'app-1') => ui.find(node => node.type === 'section' && node.props.id === `application-timeline-${id}`);
-const timelineSteps = (ui, id = 'app-1') => ui.all(node => node.type === 'li', timeline(ui, id).props.children[0]).map(node => ui.text(node).replace(/\s+/g, ' ').trim());
+const timelineSteps = (ui, id = 'app-1') => ui.all(node => node.type === 'li', timeline(ui, id)).map(node => ui.text(node).replace(/\s+/g, ' ').trim());
 const links = (ui, node) => ui.all(n => n.type === 'Link', node).map(n => n.props.href);
 
 test('a pending application that has not been viewed is never labeled as viewed', async t => {
   const ui = setup(t); await ui.settle();
   const text = cardText(ui);
-  assert.ok(text.includes("Submitted. Waiting for the organization's first review"));
-  assert.ok(text.includes('Under review'), 'existing status badge is kept');
-  assert.deepEqual(stages(ui), ['Submitted : complete', 'Waiting for review : not started', 'Decision pending : not decided yet']);
+  assert.match(text, /Waiting for the organization to review/);
   await expand(ui);
   const steps = timelineSteps(ui);
   assert.equal(steps.length, 3);
@@ -56,8 +52,7 @@ test('a pending application that has not been viewed is never labeled as viewed'
 
 test('a recorded first view shows the application under review with its timestamp', async t => {
   const ui = setup(t, { applications: [app({ viewed_at: '2026-11-03T14:30:00Z' })] }); await ui.settle();
-  assert.ok(cardText(ui).includes('Under review. First viewed'));
-  assert.deepEqual(stages(ui), ['Submitted : complete', 'Under review : in progress', 'Decision pending : not decided yet']);
+  assert.match(cardText(ui), /The organization is reviewing your application/);
   await expand(ui);
   const steps = timelineSteps(ui);
   assert.ok(steps[1].startsWith('Organization viewed your application'));
@@ -67,8 +62,7 @@ test('a recorded first view shows the application under review with its timestam
 
 test('old approved records explain missing review and decision dates instead of inventing them', async t => {
   const ui = setup(t, { applications: [app({ status: 'approved' })] }); await ui.settle();
-  assert.ok(cardText(ui).includes('Approved'));
-  assert.deepEqual(stages(ui), ['Submitted : complete', 'Reviewed : complete', 'Approved : approved']);
+  assert.match(cardText(ui), /Accepted/);
   await expand(ui);
   const steps = timelineSteps(ui);
   assert.equal(steps.length, 3);
@@ -79,7 +73,7 @@ test('old approved records explain missing review and decision dates instead of 
 
 test('rejected applications are shown as a final outcome, not as progress toward approval', async t => {
   const ui = setup(t, { applications: [app({ status: 'rejected', viewed_at: '2026-11-02T09:00:00Z' })] }); await ui.settle();
-  assert.deepEqual(stages(ui), ['Submitted : complete', 'Reviewed : complete', 'Not selected : not selected']);
+  assert.match(cardText(ui), /Not selected/);
   await expand(ui);
   const text = cardText(ui);
   assert.ok(!text.includes('Approved') && !text.includes('Decision pending') && !text.includes('Next:'));
@@ -100,7 +94,7 @@ test('saved milestones show reversed decisions in order with their timestamps', 
   const steps = timelineSteps(ui);
   assert.deepEqual(steps.map(item => item.split(' ').slice(0, 2).join(' ')), ['Application submitted', 'Organization viewed', 'Approved The', 'Moved back', 'Not selected']);
   assert.equal(ui.all(node => node.type === 'time', timeline(ui)).length, 5, 'repeated views are not separate milestones');
-  assert.ok(cardText(ui).includes('Not selected on'));
+  assert.match(cardText(ui), /Not selected/);
 });
 
 test('an approval that was reversed is not presented as approved', async t => {
@@ -109,8 +103,7 @@ test('an approval that was reversed is not presented as approved', async t => {
     { event_id: 'e4', application_id: 'app-1', kind: 'decision', status: 'pending', occurred_at: '2026-11-04T10:00:00Z' },
   ];
   const ui = setup(t, { applications: [app({ viewed_at: '2026-11-02T10:00:00Z' })], milestones }); await ui.settle();
-  assert.ok(cardText(ui).includes('Back under review, waiting for a new decision'));
-  assert.deepEqual(stages(ui), ['Submitted : complete', 'Under review : in progress', 'Decision pending : not decided yet']);
+  assert.match(cardText(ui), /Waiting for a new decision/);
   await expand(ui);
   assert.ok(timelineSteps(ui).at(-1).startsWith('Next: Decision not made yet'));
 });
@@ -119,11 +112,12 @@ test('separate reads that disagree do not show an approval or invent a reversal'
   const milestones = [{ event_id: 'e3', application_id: 'app-1', kind: 'decision', status: 'approved', occurred_at: '2026-11-03T10:00:00Z' }];
   const ui = setup(t, { milestones }); await ui.settle();
   await expand(ui);
-  assert.doesNotMatch(cardText(ui), /Approved|Moved back to review|Back under review/);
-  assert.deepEqual(stages(ui).at(-1), 'Decision pending : not decided yet');
+  assert.doesNotMatch(cardText(ui), /Accepted|Approved|Moved back to review|Waiting for a new decision/);
+  assert.ok(timelineSteps(ui).at(-1).startsWith('Next: Decision not made yet'));
   ui.state.applications = [app({ status: 'approved' })];
   ui.focus(); await ui.settle();
-  assert.match(cardText(ui), /Approved on/);
+  assert.match(cardText(ui), /Accepted/);
+  assert.ok(timelineSteps(ui).at(-1).startsWith('Approved'));
 });
 
 test('a failed project lookup leaves progress visible, is not shown as removed, and can be retried', async t => {
@@ -139,14 +133,14 @@ test('a failed project lookup leaves progress visible, is not shown as removed, 
   assert.match(cardText(ui), /Project details couldn't load/);
   assert.match(ui.text(timeline(ui)), /Couldn't load project details\. Try again to see the project link\./);
   assert.doesNotMatch(cardText(ui), /removed|no longer available/i);
-  assert.deepEqual(stages(ui).at(-1), 'Approved : approved');
+  assert.match(cardText(ui), /Accepted/);
   fail = false;
   ui.click('Reload project details'); await ui.settle();
   assert.match(cardText(ui), /Community website/);
-  assert.match(cardText(ui), /Open project/);
+  assert.ok(links(ui, card(ui)).includes('/projects/project-1'));
   assert.ok(!ui.find(node => node.props?.role === 'alert'));
   assert.ok(!ui.text().includes('Reload project details'));
-  assert.deepEqual(links(ui, timeline(ui)), ['/projects/project-1']);
+  assert.deepEqual(links(ui, card(ui)), ['/projects/project-1']);
 });
 
 test('a project that is genuinely no longer returned is shown as unavailable, not as a load failure', async t => {
@@ -176,7 +170,7 @@ test('a failed project refresh keeps the last loaded project details and recover
   ui.focus(); await ui.settle();
   assert.match(cardText(ui), /Community website/);
   assert.doesNotMatch(cardText(ui), /couldn't load|no longer available/i);
-  assert.deepEqual(links(ui, timeline(ui)), ['/projects/project-1']);
+  assert.deepEqual(links(ui, card(ui)), ['/projects/project-1']);
   const alert = ui.find(node => node.props?.role === 'alert');
   assert.match(ui.text(alert), /Couldn't refresh project details/);
   fail = false;
@@ -190,15 +184,15 @@ test('returning to the page refreshes saved progress, and a failed refresh keeps
   const ui = setup(t, { applicationsResponse: () => fail ? json({ message: 'Unavailable', code: '42501' }, 403) : undefined }); await ui.settle();
   ui.state.applications = [app({ status: 'approved', viewed_at: '2026-11-02T10:00:00Z' })];
   ui.focus(); await ui.settle();
-  assert.deepEqual(stages(ui).at(-1), 'Approved : approved');
+  assert.match(cardText(ui), /Accepted/);
   ui.state.applications = [app({ status: 'rejected' })];
   fail = true;
   ui.focus(); await ui.settle();
-  assert.deepEqual(stages(ui).at(-1), 'Approved : approved');
+  assert.match(cardText(ui), /Accepted/);
   assert.ok(ui.text().includes("Couldn't refresh your applications"));
   fail = false;
   ui.click('Try again'); await ui.settle();
-  assert.deepEqual(stages(ui).at(-1), 'Not selected : not selected');
+  assert.match(cardText(ui), /Not selected/);
   assert.ok(!ui.text().includes("Couldn't refresh your applications"));
 });
 
@@ -209,7 +203,7 @@ test('timelines link to the correct project and only to an existing conversation
   }); await ui.settle();
   assert.equal(ui.all(node => node.type === 'Link' && node.props.href?.startsWith('/messages')).length, 0, 'collapsed cards keep no messaging links');
   await expand(ui, 'app-1'); await expand(ui, 'app-2');
-  assert.deepEqual(links(ui, timeline(ui, 'app-1')), ['/projects/project-1']);
+  assert.deepEqual(links(ui, card(ui, 'app-1')), ['/projects/project-1']);
   assert.ok(ui.text(timeline(ui, 'app-1')).includes('No conversation yet.'));
   assert.deepEqual(links(ui, timeline(ui, 'app-2')), ['/messages?application=app-2']);
   assert.ok(ui.text(timeline(ui, 'app-2')).includes('The project is closed'));
@@ -235,56 +229,51 @@ test('loading, failure with retry, and empty states', async t => {
 test('a broken history service shows a retry notice and falls back to saved progress', async t => {
   const ui = setup(t, { applications: [app({ status: 'approved' })], milestonesResponse: () => json({ message: 'boom', code: '42501' }, 403) }); await ui.settle();
   assert.ok(ui.text().includes("Couldn't load your full application history"));
-  assert.deepEqual(stages(ui).at(-1), 'Approved : approved');
+  assert.match(cardText(ui), /Accepted/);
 });
 
-test('a failed history refresh keeps the loaded dates and past decisions until a retry works', async t => {
+test('a failed history refresh keeps last loaded milestones for the same account', async t => {
   let fail = false;
-  const event = (event_id, kind, status, occurred_at) => ({ event_id, application_id: 'app-1', kind, status, occurred_at });
+  const milestones = [
+    { event_id: 'e1', application_id: 'app-1', kind: 'submitted', status: 'pending', occurred_at: '2026-11-01T10:00:00Z' },
+    { event_id: 'e2', application_id: 'app-1', kind: 'decision', status: 'approved', occurred_at: '2026-11-03T10:00:00Z' },
+    { event_id: 'e3', application_id: 'app-1', kind: 'decision', status: 'rejected', occurred_at: '2026-11-04T10:00:00Z' },
+  ];
   const ui = setup(t, {
-    applications: [app({ status: 'rejected' })],
-    milestones: [
-      event('e1', 'submitted', 'pending', '2026-11-01T10:00:00Z'), event('e2', 'viewed', 'pending', '2026-11-02T10:00:00Z'),
-      event('e3', 'decision', 'approved', '2026-11-03T10:00:00Z'), event('e4', 'decision', 'rejected', '2026-11-04T10:00:00Z'),
-    ],
+    applications: [app({ status: 'rejected' })], milestones,
     milestonesResponse: () => fail ? json({ message: 'boom', code: '42501' }, 403) : undefined,
   });
   await ui.settle(); await expand(ui);
   const before = timelineSteps(ui);
-  assert.equal(before.length, 4);
-  assert.match(cardText(ui), /Not selected on/);
   fail = true;
   ui.focus(); await ui.settle();
-  assert.doesNotMatch(cardText(ui), /Not selected on/);
   assert.deepEqual(timelineSteps(ui), before);
+  assert.match(cardText(ui), /Not selected/);
   assert.match(ui.text(ui.find(node => node.props?.role === 'alert')), /Couldn't refresh your application history/);
-  // The saved status still wins over the kept history.
   ui.state.applications = [app({ status: 'pending' })];
   ui.focus(); await ui.settle();
-  assert.match(cardText(ui), /Under review\. First viewed/);
-  assert.doesNotMatch(cardText(ui), /Moved back to review|Not selected/);
+  assert.match(cardText(ui), /Waiting for the organization to review/);
+  assert.doesNotMatch(cardText(ui), /Not selected/);
   fail = false;
   ui.state.applications = [app({ status: 'rejected' })];
   ui.click('Try again'); await ui.settle();
-  assert.match(cardText(ui), /Not selected on/);
   assert.deepEqual(timelineSteps(ui), before);
   assert.ok(!ui.find(node => node.props?.role === 'alert'));
 });
 
-test('a failed history read after switching accounts never reuses the previous account\'s history', async t => {
+test('history from one account is not reused after switching accounts', async t => {
   let fail = false;
   const ui = setup(t, {
     applications: [app({ status: 'approved' })],
     milestones: [{ event_id: 'e1', application_id: 'app-1', kind: 'decision', status: 'approved', occurred_at: '2026-11-03T10:00:00Z' }],
     milestonesResponse: () => fail ? json({ message: 'boom', code: '42501' }, 403) : undefined,
   });
-  await ui.settle();
-  assert.match(cardText(ui), /Approved on/);
-  await expand(ui);
+  await ui.settle(); await expand(ui);
   assert.ok(ui.all(node => node.type === 'time', timeline(ui)).some(node => node.props.dateTime === '2026-11-03T10:00:00Z'));
   fail = true;
   ui.setAuth({ ...auth, user: { id: 'volunteer-2' } }); await ui.settle();
-  assert.doesNotMatch(cardText(ui), /Approved on/);
+  await expand(ui);
+  assert.ok(!ui.all(node => node.type === 'time', timeline(ui)).some(node => node.props.dateTime === '2026-11-03T10:00:00Z'));
   assert.ok(ui.text().includes("Couldn't load your full application history"));
 });
 
@@ -307,17 +296,22 @@ test('switching accounts never shows the previous volunteer\'s applications', as
   assert.ok(ui.text().includes("You haven't applied to any projects yet"));
 });
 
-test('screen readers hear progress in order, with state text and a labeled disclosure', async t => {
-  const ui = setup(t, { applications: [app({ viewed_at: '2026-11-03T14:30:00Z' })] }); await ui.settle();
-  const text = cardText(ui);
-  const order = ['Community website', 'Application progress', 'Under review. First viewed', 'Submitted : complete', 'Under review : in progress', 'Decision pending : not decided yet', 'Show timeline', 'Organization contact'];
-  const positions = order.map(fragment => text.indexOf(fragment));
-  assert.ok(positions.every(position => position >= 0), `missing fragment in: ${text}`);
-  assert.deepEqual([...positions].sort((a, b) => a - b), positions);
+test('cards show a short status and hide history and contact details until requested', async t => {
+  const ui = setup(t, {
+    applications: [app({ viewed_at: '2026-11-03T14:30:00Z' })],
+    contactEmail: 'food-bank@example.test',
+  });
+  await ui.settle();
+  assert.match(cardText(ui), /Community website.*The organization is reviewing your application.*Application details/);
   assert.equal(toggle(ui).props['aria-expanded'], false);
-  assert.equal(ui.text(toggle(ui)).replace(/\s+/g, ' ').trim(), 'Show timeline : Community website');
-  const shapes = ui.all(node => node.type === 'svg', card(ui));
-  assert.ok(shapes.length >= 3 && shapes.every(node => node.props['aria-hidden'] === true));
+  assert.equal(ui.text(toggle(ui)).replace(/\s+/g, ' ').trim(), 'Application details : Community website');
+  assert.equal(timeline(ui).props.hidden, true);
+  assert.equal(ui.all(node => node.type === 'time', card(ui)).length, 0);
+  assert.equal(ui.find(node => node.props?.href === 'mailto:food-bank@example.test'), undefined);
+
   await expand(ui);
-  assert.equal(timeline(ui).props['aria-label'], 'Application timeline');
+  assert.equal(timeline(ui).props['aria-label'], 'Application history');
+  assert.equal(timeline(ui).props.hidden, false);
+  assert.ok(timelineSteps(ui)[1].startsWith('Organization viewed your application'));
+  assert.equal(ui.text(ui.find(node => node.props?.href === 'mailto:food-bank@example.test')), 'Email the organization');
 });

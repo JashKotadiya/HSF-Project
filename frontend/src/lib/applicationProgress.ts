@@ -49,9 +49,7 @@ export type TimelineStep = {
   upcoming: boolean;
 };
 
-export type StageState = "done" | "current" | "waiting" | "approved" | "rejected";
-export type Stage = { key: "submitted" | "review" | "decision"; label: string; state: StageState; stateText: string };
-export type ApplicationProgress = { headline: string; stages: Stage[]; steps: TimelineStep[] };
+export type ApplicationProgress = { headline: string; steps: TimelineStep[] };
 
 const STATUSES: ApplicationStatus[] = ["pending", "approved", "rejected"];
 const KINDS: MilestoneEvent["kind"][] = ["submitted", "viewed", "decision"];
@@ -164,12 +162,10 @@ function recordedSteps(app: ProgressApplication, events: MilestoneEvent[]): Time
   return steps;
 }
 
-export function buildProgress(app: ProgressApplication, milestones: MilestoneEvent[] | null, historyFailed = false): ApplicationProgress {
+export function buildProgress(app: ProgressApplication, milestones: MilestoneEvent[] | null): ApplicationProgress {
   const events = (milestones ?? []).filter(event => event.application_id === app.id);
   const steps = recordedSteps(app, events);
   const reviewed = steps.some(item => item.type === "viewed" || item.type === "reviewed");
-  const firstView = steps.find(item => item.type === "viewed");
-  const outcome = app.status === "pending" ? null : [...steps].reverse().find(item => item.type === app.status)!;
   const reopened = app.status === "pending" && steps.some(isDecision);
 
   if (app.status === "pending") {
@@ -181,28 +177,11 @@ export function buildProgress(app: ProgressApplication, milestones: MilestoneEve
       "You'll see the decision here once the organization saves it.", null, null), upcoming: true });
   }
 
-  // A cached decision with the same status may predate a reversal and a newer decision.
-  const decisionDate = !historyFailed && outcome?.at ? ` on ${formatMilestoneDate(outcome.at)}` : "";
-  const headline = app.status === "approved" ? `Approved${decisionDate}`
-    : app.status === "rejected" ? `Not selected${decisionDate}`
-    : reopened ? "Back under review, waiting for a new decision"
-    : reviewed ? `Under review${firstView?.at ? `. First viewed ${formatMilestoneDate(firstView.at)}` : ""}`
-    : "Submitted. Waiting for the organization's first review";
+  const headline = app.status === "approved" ? "Accepted"
+    : app.status === "rejected" ? "Not selected"
+    : reopened ? "Waiting for a new decision"
+    : reviewed ? "The organization is reviewing your application"
+    : "Waiting for the organization to review";
 
-  const review: Stage = app.status !== "pending"
-    ? { key: "review", label: "Reviewed", state: "done", stateText: "complete" }
-    : reviewed
-      ? { key: "review", label: "Under review", state: "current", stateText: "in progress" }
-      : { key: "review", label: "Waiting for review", state: "waiting", stateText: "not started" };
-  const decisionStage: Stage = app.status === "approved"
-    ? { key: "decision", label: "Approved", state: "approved", stateText: "approved" }
-    : app.status === "rejected"
-      ? { key: "decision", label: "Not selected", state: "rejected", stateText: "not selected" }
-      : { key: "decision", label: "Decision pending", state: "waiting", stateText: "not decided yet" };
-
-  return {
-    headline,
-    stages: [{ key: "submitted", label: "Submitted", state: "done", stateText: "complete" }, review, decisionStage],
-    steps,
-  };
+  return { headline, steps };
 }
