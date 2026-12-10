@@ -232,6 +232,60 @@ test('a broken history service shows a retry notice and falls back to saved prog
   assert.match(cardText(ui), /Accepted/);
 });
 
+test('a failed history refresh keeps last loaded milestones for the same account', async t => {
+  let fail = false;
+  const milestones = [
+    { event_id: 'e1', application_id: 'app-1', kind: 'submitted', status: 'pending', occurred_at: '2026-11-01T10:00:00Z' },
+    { event_id: 'e2', application_id: 'app-1', kind: 'decision', status: 'approved', occurred_at: '2026-11-03T10:00:00Z' },
+    { event_id: 'e3', application_id: 'app-1', kind: 'decision', status: 'rejected', occurred_at: '2026-11-04T10:00:00Z' },
+  ];
+  const ui = setup(t, {
+    applications: [app({ status: 'rejected' })], milestones,
+    milestonesResponse: () => fail ? json({ message: 'boom', code: '42501' }, 403) : undefined,
+  });
+  await ui.settle(); await expand(ui);
+  const before = timelineSteps(ui);
+  fail = true;
+  ui.focus(); await ui.settle();
+  assert.deepEqual(timelineSteps(ui), before);
+  assert.match(cardText(ui), /Not selected/);
+  assert.match(ui.text(ui.find(node => node.props?.role === 'alert')), /Couldn't refresh your application history/);
+  ui.state.applications = [app({ status: 'pending' })];
+  ui.focus(); await ui.settle();
+  assert.match(cardText(ui), /Waiting for the organization to review/);
+  assert.doesNotMatch(cardText(ui), /Not selected/);
+  fail = false;
+  ui.state.applications = [app({ status: 'rejected' })];
+  ui.click('Try again'); await ui.settle();
+  assert.deepEqual(timelineSteps(ui), before);
+  assert.ok(!ui.find(node => node.props?.role === 'alert'));
+});
+
+test('history from one account is not reused after switching accounts', async t => {
+  let fail = false;
+  const ui = setup(t, {
+    applications: [app({ status: 'approved' })],
+    milestones: [{ event_id: 'e1', application_id: 'app-1', kind: 'decision', status: 'approved', occurred_at: '2026-11-03T10:00:00Z' }],
+    milestonesResponse: () => fail ? json({ message: 'boom', code: '42501' }, 403) : undefined,
+  });
+  await ui.settle(); await expand(ui);
+  assert.ok(ui.all(node => node.type === 'time', timeline(ui)).some(node => node.props.dateTime === '2026-11-03T10:00:00Z'));
+  fail = true;
+  ui.setAuth({ ...auth, user: { id: 'volunteer-2' } }); await ui.settle();
+  await expand(ui);
+  assert.ok(!ui.all(node => node.type === 'time', timeline(ui)).some(node => node.props.dateTime === '2026-11-03T10:00:00Z'));
+  assert.ok(ui.text().includes("Couldn't load your full application history"));
+});
+
+test('a decided application is never described as still under review', async t => {
+  for (const status of ['approved', 'rejected']) {
+    const ui = setup(t, { applications: [app({ status, viewed_at: '2026-11-02T10:00:00Z' })] });
+    await ui.settle(); await expand(ui);
+    assert.match(ui.text(timeline(ui)), /Organization viewed your application/);
+    assert.doesNotMatch(ui.text(timeline(ui)), /under review/i);
+  }
+});
+
 test('switching accounts never shows the previous volunteer\'s applications', async t => {
   const wait = deferred();
   const ui = setup(t, { applicationsResponse: request => request.url.searchParams.get('volunteer_id') === 'eq.volunteer-2' ? wait.promise : undefined }); await ui.settle();
@@ -250,6 +304,7 @@ test('cards show a short status and hide history and contact details until reque
   await ui.settle();
   assert.match(cardText(ui), /Community website.*The organization is reviewing your application.*Application details/);
   assert.equal(toggle(ui).props['aria-expanded'], false);
+  assert.equal(ui.text(toggle(ui)).replace(/\s+/g, ' ').trim(), 'Application details : Community website');
   assert.equal(timeline(ui).props.hidden, true);
   assert.equal(ui.all(node => node.type === 'time', card(ui)).length, 0);
   assert.equal(ui.find(node => node.props?.href === 'mailto:food-bank@example.test'), undefined);

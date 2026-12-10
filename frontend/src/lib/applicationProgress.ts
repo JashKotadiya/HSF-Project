@@ -102,7 +102,7 @@ function submitted(id: string, at: string | null) {
 }
 
 function viewed(id: string, at: string | null) {
-  return step(id, "viewed", "Organization viewed your application", "Your application is under review.", at,
+  return step(id, "viewed", "Organization viewed your application", "The organization opened your application for the first time.", at,
     "The date of the first view wasn't recorded.");
 }
 

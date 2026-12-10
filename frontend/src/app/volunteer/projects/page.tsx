@@ -113,7 +113,7 @@ export default function VolunteerProjectsPage() {
               const projectState: ProjectState = project ? "loaded" : projectsError ? "failed" : "missing";
               return { ...a, project, projectState, sharedContactEmail: contacts.get(a.id) ?? null };
             }),
-            milestones: history.milestones,
+            milestones: history.failed && previous?.userId === userId ? previous.milestones : history.milestones,
             historyFailed: history.failed,
             projectDetailsFailed: Boolean(projectsError),
             conversationIds: conversations,
@@ -210,7 +210,9 @@ export default function VolunteerProjectsPage() {
         {view?.historyFailed && (
           <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
             <p className="min-w-0 flex-1 basis-60">
-              Couldn&apos;t load your full application history. Progress is based on each application&apos;s saved status.
+              {view.milestones?.length
+                ? "Couldn't refresh your application history. Timelines show the last loaded events, and the current status is shown separately."
+                : "Couldn't load your full application history. Progress is based on each application's saved status."}
             </p>
             <button type="button" onClick={retry} className="application-action application-action-secondary">Try again</button>
           </div>

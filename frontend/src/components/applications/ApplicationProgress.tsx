@@ -39,6 +39,7 @@ export default function ApplicationProgress({
         className="hsf-link min-h-10 text-sm underline underline-offset-4"
       >
         {expanded ? "Hide application details" : "Application details"}
+        {project?.title && <span className="sr-only">: {project.title}</span>}
       </button>
 
       <section id={timelineId} aria-label="Application history" hidden={!expanded} className="mt-2 border-t border-[#D9DFF0] pt-3">
