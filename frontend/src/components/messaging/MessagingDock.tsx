@@ -7,35 +7,83 @@ import { useConversations } from "@/components/messaging/useConversations";
 import MessagingWorkspace from "@/components/messaging/MessagingWorkspace";
 import { messageLink } from "@/lib/messaging";
 import type { AppRole } from "@/lib/roles";
+import HelpAssistant from "@/components/help/HelpAssistant";
 
 export default function MessagingDock() {
   const { user, role, loading } = useAuth();
   const pathname = usePathname();
-  if (loading || !user || !role || pathname === "/messages" || pathname?.startsWith("/messages/")) return null;
-  return <Dock key={user.id} userId={user.id} role={role} />;
+  if (loading || !user || !role) return null;
+  if (pathname === "/messages" || pathname?.startsWith("/messages/")) return <AssistantOnlyDock key={user.id} />;
+  const showAssistant = pathname !== "/help" && !pathname?.startsWith("/help/");
+  return <Dock key={`${user.id}:${showAssistant}`} userId={user.id} role={role} showAssistant={showAssistant} />;
 }
-function Dock({ userId, role }: { userId: string; role: AppRole }) {
+function AssistantOnlyDock() {
   const [open, setOpen] = useState(false);
-  const [applicationId, setApplicationId] = useState<string | null>(null);
-  const inbox = useConversations();
   const launcher = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
-  const unread = inbox.conversations.reduce((sum, conversation) => sum + conversation.unread_count, 0);
   const close = () => { restoreFocus.current = true; setOpen(false); };
   useEffect(() => {
     if (!open && restoreFocus.current) { launcher.current?.focus(); restoreFocus.current = false; }
   }, [open]);
   return <>
     <div aria-hidden="true" className="h-24" />
-    {!open && <button ref={launcher} type="button" aria-haspopup="dialog" aria-expanded={false} aria-controls="messaging-panel" onClick={() => setOpen(true)} className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[60] application-action application-action-primary min-h-12 gap-3 rounded-full px-5 py-3 shadow-lg sm:right-6" aria-label={`Open messages${!inbox.error && unread ? `, ${unread} unread` : ""}`}>
-      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l-3 2V11.5A8.5 8.5 0 0 1 9.5 3h3a8.5 8.5 0 0 1 8.5 8.5Z" /></svg>
-      Messages{!inbox.error && unread > 0 && <span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-[#114160]">{unread > 99 ? "99+" : unread}</span>}
-    </button>}
+    {!open && <div className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[60] sm:right-6">
+      <AssistantLauncher launcher={launcher} onClick={() => setOpen(true)} />
+    </div>}
+    {open && <AssistantPanel onClose={close} />}
+  </>;
+}
+function AssistantLauncher({ launcher, onClick }: { launcher: React.RefObject<HTMLButtonElement | null>; onClick: () => void }) {
+  return <button ref={launcher} type="button" aria-haspopup="dialog" aria-expanded={false} aria-controls="assistant-panel" onClick={onClick} className="application-action application-action-secondary min-h-12 gap-2 rounded-full px-4 py-3 shadow-lg" aria-label="Open AI Assistant">
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m12 2 1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2Z" /><path d="m19 17 .7 2.3L22 20l-2.3.7L19 23l-.7-2.3L16 20l2.3-.7L19 17Z" /></svg>
+    AI Assistant
+  </button>;
+}
+function Dock({ userId, role, showAssistant }: { userId: string; role: AppRole; showAssistant: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [applicationId, setApplicationId] = useState<string | null>(null);
+  const inbox = useConversations();
+  const launcher = useRef<HTMLButtonElement>(null);
+  const assistantLauncher = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+  const restoreAssistantFocus = useRef(false);
+  const unread = inbox.conversations.reduce((sum, conversation) => sum + conversation.unread_count, 0);
+  const close = () => { restoreFocus.current = true; setOpen(false); };
+  const closeAssistant = () => { restoreAssistantFocus.current = true; setAssistantOpen(false); };
+  useEffect(() => {
+    if (!open && restoreFocus.current) { launcher.current?.focus(); restoreFocus.current = false; }
+    if (!assistantOpen && restoreAssistantFocus.current) { assistantLauncher.current?.focus(); restoreAssistantFocus.current = false; }
+  }, [open, assistantOpen]);
+  return <>
+    <div aria-hidden="true" className={showAssistant ? "h-28" : "h-24"} />
+    {!open && !assistantOpen && <div className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[60] flex max-w-[calc(100vw-2rem)] flex-wrap justify-end gap-2 sm:right-6">
+      {showAssistant && <AssistantLauncher launcher={assistantLauncher} onClick={() => setAssistantOpen(true)} />}
+      <button ref={launcher} type="button" aria-haspopup="dialog" aria-expanded={false} aria-controls="messaging-panel" onClick={() => setOpen(true)} className="application-action application-action-primary min-h-12 gap-3 rounded-full px-5 py-3 shadow-lg" aria-label={`Open messages${!inbox.error && unread ? `, ${unread} unread` : ""}`}>
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l-3 2V11.5A8.5 8.5 0 0 1 9.5 3h3a8.5 8.5 0 0 1 8.5 8.5Z" /></svg>
+        Messages{!inbox.error && unread > 0 && <span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-[#114160]">{unread > 99 ? "99+" : unread}</span>}
+      </button>
+    </div>}
     {open && <MessagePanel onClose={close}>
       <header className="flex shrink-0 items-center justify-between hsf-message-header gap-2 px-4 py-3"><div><h2 id="messaging-panel-title" className="font-bold">Messages</h2><Link href={applicationId ? messageLink(applicationId) : "/messages"} className="inline-block py-1 text-xs text-[#D3E6F2] underline">Open full inbox</Link></div><button type="button" autoFocus onClick={close} aria-label="Close messages" className="flex h-11 w-11 items-center justify-center rounded-lg text-2xl hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white">×</button></header>
       <MessagingWorkspace compact userId={userId} role={role} inbox={inbox} applicationId={applicationId} onSelect={setApplicationId} />
     </MessagePanel>}
+    {assistantOpen && <AssistantPanel onClose={closeAssistant} />}
   </>;
+}
+function AssistantPanel({ onClose }: { onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    dialog.current?.show?.();
+    dialog.current?.querySelector?.<HTMLButtonElement>('button[aria-label="Close AI Assistant"]')?.focus();
+  }, []);
+  return <dialog ref={dialog} id="assistant-panel" aria-labelledby="assistant-panel-title" onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); onClose(); } }} className="fixed inset-auto right-2 bottom-[max(.5rem,env(safe-area-inset-bottom))] z-[60] m-0 flex-col overflow-hidden rounded-[12px] border border-[rgba(9,33,48,0.08)] bg-white p-0 text-[#1A1A1A] shadow-[0_16px_40px_rgba(9,33,48,0.1)] open:flex h-[min(42rem,calc(100dvh-1rem))] max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-md sm:right-6 sm:bottom-6 sm:h-[min(42rem,calc(100dvh-3rem))]">
+    <header className="hsf-message-header flex shrink-0 items-center justify-between gap-2 px-4 py-3">
+      <div><h2 id="assistant-panel-title" className="font-bold">AI Assistant</h2><Link href="/help" className="inline-block py-1 text-xs text-[#D3E6F2] underline">Open full Help page</Link></div>
+      <button type="button" onClick={onClose} aria-label="Close AI Assistant" className="flex h-11 w-11 items-center justify-center rounded-lg text-2xl hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white">×</button>
+    </header>
+    <div className="min-h-0 overflow-y-auto p-3 sm:p-4"><HelpAssistant compact questionId="dock-help-question" /></div>
+  </dialog>;
 }
 function MessagePanel({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);

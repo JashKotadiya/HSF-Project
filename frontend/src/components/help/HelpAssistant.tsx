@@ -65,7 +65,7 @@ function LinkList({ title, links }: { title: string; links: HelpLink[] }) {
  * it cannot message anyone, apply, approve, or change an account, and it is sent only the
  * typed question (see supabase/functions/help-assistant).
  */
-export default function HelpAssistant() {
+export default function HelpAssistant({ compact = false, questionId = "help-question" }: { compact?: boolean; questionId?: string }) {
   const { loading, user, role } = useAuth();
   const userId = user?.id ?? null;
   const [session, setSession] = useState<Session | null>(null);
@@ -149,8 +149,8 @@ export default function HelpAssistant() {
   }
 
   return (
-    <div className="space-y-6">
-      <CardSurface as="section" feature still className="space-y-4 p-7">
+    <div className={compact ? "space-y-4" : "space-y-6"}>
+      <CardSurface as="section" feature still className={compact ? "space-y-4 p-4 sm:p-5" : "space-y-4 p-7"}>
         <div className="flex items-center gap-3">
           <h2 className="text-xl font-medium tracking-tight text-[#1A1A1A]">AI help</h2>
           <span className="hsf-pill">Prototype</span>
@@ -164,11 +164,11 @@ export default function HelpAssistant() {
           change your account.
         </p>
 
-        <label htmlFor="help-question" className="block text-sm font-semibold text-[#1A1A1A]">
+        <label htmlFor={questionId} className="block text-sm font-semibold text-[#1A1A1A]">
           Your question
         </label>
         <textarea
-          id="help-question"
+          id={questionId}
           value={question}
           onChange={(e) => change(e.target.value)}
           maxLength={MAX_QUESTION_LENGTH}
@@ -202,7 +202,7 @@ export default function HelpAssistant() {
         </div>
       </CardSurface>
 
-      <section className="hsf-card hsf-card-still p-6">
+      {!compact && <section className="hsf-card hsf-card-still p-6">
         <h2 className="text-lg font-medium tracking-tight text-[#1A1A1A]">Need to reach a person?</h2>
         <p className="mt-2 text-sm text-[rgba(26,26,26,0.62)]">
           This assistant is separate from your conversations with volunteers and organizations, and it can&apos;t see them.
@@ -216,7 +216,7 @@ export default function HelpAssistant() {
             links={[{ label: "Messages", path: "/messages" }]}
           />
         </div>
-      </section>
+      </section>}
     </div>
   );
 }

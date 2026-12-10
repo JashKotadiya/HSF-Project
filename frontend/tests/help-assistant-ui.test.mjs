@@ -44,6 +44,22 @@ test('the assistant is clearly labeled as an AI prototype and says what it canno
   assert.ok(text.includes("can't send messages, apply to projects, approve applicants or change your account"));
 });
 
+test('compact assistant keeps its question controls and uses a distinct field label', async t => {
+  const ui = mount(t, 'components/help/HelpAssistant.tsx', {
+    auth: volunteer,
+    props: { compact: true, questionId: 'dock-help-question' },
+    fetch: () => answer('Use Browse Projects.'),
+  });
+  await ui.settle();
+  assert.equal(questionField(ui).props.id, 'dock-help-question');
+  assert.ok(ui.find(node => node.type === 'label' && node.props.htmlFor === 'dock-help-question'));
+  assert.ok(ui.button('Ask'));
+  assert.ok(ui.text().includes('Gemini'));
+  assert.ok(!ui.text().includes('Need to reach a person?'));
+  await ask(ui, 'How do I apply?');
+  assert.ok(ui.text().includes('Use Browse Projects.'));
+});
+
 test('direct messaging stays separate and reachable, for each kind of account', async t => {
   const forVolunteer = await setup(t);
   assert.ok(forVolunteer.text().includes('Need to reach a person?'));
