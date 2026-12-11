@@ -22,7 +22,7 @@ test('organization actions retain decisions without a scattered messaging link',
   assert.ok(ui.button('Approve'));
 });
 
-test('one launcher offers Messages and AI Assistant, then restores focus after closing', async t => {
+test('text-only launcher opens Messages first and switches to AI Assistant', async t => {
   const document = { activeElement: null };
   const ui = mount(t, 'components/messaging/MessagingDock.tsx', {
     auth: { user: { id: 'volunteer' }, role: 'volunteer', loading: false },
@@ -38,27 +38,29 @@ test('one launcher offers Messages and AI Assistant, then restores focus after c
   assert.ok(launcher);
   assert.equal(ui.button('Messages'), undefined);
   assert.equal(ui.button('AI Assistant'), undefined);
-  assert.equal(launcher.props['aria-controls'], 'quick-access-actions');
+  assert.equal(launcher.props['aria-controls'], 'communication-panel');
   assert.equal(launcher.props['aria-expanded'], false);
+  assert.equal(ui.all(node => node.type === 'svg', launcher).length, 0);
   ui.click('Messages & AI'); await ui.settle();
-  assert.ok(ui.button('Messages'));
-  assert.ok(ui.button('AI Assistant'));
-  assert.equal(ui.button('Messages & AI').props['aria-expanded'], true);
-  let prevented = false;
-  ui.find(node => node.props?.id === 'quick-access-actions').props.onKeyDown({ key: 'Escape', preventDefault() { prevented = true; } });
-  await ui.settle();
-  assert.equal(prevented, true);
-  assert.equal(ui.button('AI Assistant'), undefined);
-  assert.equal(document.activeElement, launcher.props.ref.current);
-  ui.click('Messages & AI'); await ui.settle();
-  ui.click('AI Assistant'); await ui.settle();
-  const panel = ui.find(node => node.type === 'dialog' && node.props.id === 'assistant-panel');
+  const panel = ui.find(node => node.type === 'dialog' && node.props.id === 'communication-panel');
   assert.ok(panel);
-  assert.equal(panel.props['aria-labelledby'], 'assistant-panel-title');
-  assert.ok(ui.all(node => node.type === 'Link' && node.props.href === '/help', panel).length);
-  assert.equal(ui.find(node => node.type === 'HelpAssistant', panel).props.compact, true);
+  assert.equal(ui.button('Messages').props['aria-pressed'], true);
+  assert.equal(ui.button('AI Assistant').props['aria-pressed'], false);
+  assert.ok(ui.all(node => node.type === 'MessagingWorkspace', panel).length);
+  assert.ok(ui.all(node => node.type === 'Link' && node.props.href === '/messages', panel).length);
+  ui.click('AI Assistant'); await ui.settle();
+  assert.equal(ui.button('Messages').props['aria-pressed'], false);
+  assert.equal(ui.button('AI Assistant').props['aria-pressed'], true);
+  const assistantPanel = ui.find(node => node.type === 'dialog' && node.props.id === 'communication-panel');
+  assert.equal(ui.all(node => node.type === 'MessagingWorkspace', assistantPanel).length, 0);
+  assert.ok(ui.all(node => node.type === 'Link' && node.props.href === '/help', assistantPanel).length);
+  assert.equal(ui.find(node => node.type === 'HelpAssistant', assistantPanel).props.compact, true);
+  ui.click('Messages'); await ui.settle();
+  assert.equal(ui.button('Messages').props['aria-pressed'], true);
+  ui.click('AI Assistant'); await ui.settle();
+  assert.equal(ui.button('AI Assistant').props['aria-pressed'], true);
   assert.equal(ui.button('Messages & AI'), undefined);
-  const close = ui.find(node => node.type === 'button' && node.props['aria-label'] === 'Close AI Assistant');
+  const close = ui.find(node => node.type === 'button' && node.props['aria-label'] === 'Close Messages and AI Assistant');
   close.props.onClick(); await ui.settle();
   assert.equal(ui.find(node => node.type === 'dialog'), undefined);
   assert.ok(ui.button('Messages & AI'));
@@ -66,7 +68,7 @@ test('one launcher offers Messages and AI Assistant, then restores focus after c
   assert.equal(document.activeElement, launcher.props.ref.current);
 });
 
-test('shared launcher still opens the Messages panel and keeps unread count', async t => {
+test('shared launcher opens the Messages panel directly and keeps unread count', async t => {
   const ui = mount(t, 'components/messaging/MessagingDock.tsx', {
     auth: { user: { id: 'volunteer' }, role: 'volunteer', loading: false },
     stubs: {
@@ -78,10 +80,8 @@ test('shared launcher still opens the Messages panel and keeps unread count', as
   await ui.settle();
   assert.match(ui.button('Messages & AI 2').props['aria-label'], /2 unread messages/);
   ui.click('Messages & AI 2'); await ui.settle();
-  const messagesChoice = ui.find(node => node.type === 'button' && node.props.className?.includes('application-action-secondary') && ui.text(node).includes('unread'));
-  assert.ok(messagesChoice);
-  messagesChoice.props.onClick(); await ui.settle();
-  assert.ok(ui.find(node => node.type === 'dialog' && node.props.id === 'messaging-panel'));
+  assert.ok(ui.find(node => node.type === 'dialog' && node.props.id === 'communication-panel'));
+  assert.equal(ui.button('Messages').props['aria-pressed'], true);
   assert.equal(ui.button('Messages & AI 2'), undefined);
 });
 
