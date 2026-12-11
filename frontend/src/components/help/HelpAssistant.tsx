@@ -158,7 +158,7 @@ export default function HelpAssistant({ compact = false, questionId = "help-ques
         <p className="text-sm text-[rgba(26,26,26,0.62)]">
           Ask how to use Human Service Forum. Answers are written by an AI from our help guide and can be wrong.
         </p>
-        <p className="rounded-md bg-white p-3 text-xs text-[#5B6B7C]">
+        <p className="text-sm text-[rgba(26,26,26,0.62)]">
           Your question is sent to Google&apos;s Gemini service to write the answer. Don&apos;t include personal information,
           passwords or private messages. This assistant can&apos;t send messages, apply to projects, approve applicants or
           change your account.
