@@ -95,13 +95,13 @@ export default function ProjectFilters({
           onToggle={(cause) => onChange({ ...filters, causes: toggle(filters.causes, cause) })}
           footer={canUseMyInterests ? (
             <div className="pt-2">
-              <label className="flex cursor-pointer items-start gap-2">
+              <label className="flex cursor-pointer items-start gap-2 pl-1">
                 <input
                   type="checkbox"
                   checked={useMyInterests}
                   disabled={!useMyInterests && (interestsLoading || interestsError || savedInterests.length === 0)}
                   onChange={onToggleUseMyInterests}
-                  className="mt-0.5 h-4 w-4 rounded border-[#D9E2EC] text-[#114160] focus:ring-[#2182BF] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#D9E2EC] text-[#114160] focus:ring-[#2182BF] disabled:cursor-not-allowed disabled:opacity-60"
                 />
                 <span className="text-xs text-[#5B6B7C]">
                   Use my interests
@@ -148,14 +148,14 @@ function CheckboxGroup({
   return (
     <div>
       <h3 className="mb-3 text-sm font-semibold text-[#1A1A1A]">{title}</h3>
-      <div className="max-h-56 space-y-2 overflow-y-auto">
+      <div className="max-h-56 space-y-2 overflow-y-auto py-1 pl-1 pr-2">
         {options.map((option) => (
           <label key={option} className="flex cursor-pointer items-center gap-2">
             <input
               type="checkbox"
               checked={selected.includes(option)}
               onChange={() => onToggle(option)}
-              className="h-4 w-4 rounded border-[#D9E2EC] text-[#114160] focus:ring-[#2182BF]"
+              className="h-4 w-4 shrink-0 rounded border-[#D9E2EC] text-[#114160] focus:ring-[#2182BF]"
             />
             <span className="text-sm text-[#5B6B7C] hover:text-[#1A1A1A]">{option}</span>
           </label>

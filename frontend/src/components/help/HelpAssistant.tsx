@@ -65,7 +65,7 @@ function LinkList({ title, links }: { title: string; links: HelpLink[] }) {
  * it cannot message anyone, apply, approve, or change an account, and it is sent only the
  * typed question (see supabase/functions/help-assistant).
  */
-export default function HelpAssistant() {
+export default function HelpAssistant({ compact = false, questionId = "help-question" }: { compact?: boolean; questionId?: string }) {
   const { loading, user, role } = useAuth();
   const userId = user?.id ?? null;
   const [session, setSession] = useState<Session | null>(null);
@@ -149,8 +149,8 @@ export default function HelpAssistant() {
   }
 
   return (
-    <div className="space-y-6">
-      <CardSurface as="section" feature still className="space-y-4 p-7">
+    <div className={compact ? "flex min-h-full flex-1 flex-col" : "space-y-6"}>
+      <CardSurface as="section" feature still className={compact ? "flex flex-1 flex-col gap-4 p-4 sm:p-5" : "space-y-4 p-7"}>
         <div className="flex items-center gap-3">
           <h2 className="text-xl font-medium tracking-tight text-[#1A1A1A]">AI help</h2>
           <span className="hsf-pill">Prototype</span>
@@ -158,23 +158,23 @@ export default function HelpAssistant() {
         <p className="text-sm text-[rgba(26,26,26,0.62)]">
           Ask how to use Human Service Forum. Answers are written by an AI from our help guide and can be wrong.
         </p>
-        <p className="rounded-md bg-white p-3 text-xs text-[#5B6B7C]">
+        <p className="text-sm text-[rgba(26,26,26,0.62)]">
           Your question is sent to Google&apos;s Gemini service to write the answer. Don&apos;t include personal information,
           passwords or private messages. This assistant can&apos;t send messages, apply to projects, approve applicants or
           change your account.
         </p>
 
-        <label htmlFor="help-question" className="block text-sm font-semibold text-[#1A1A1A]">
+        <label htmlFor={questionId} className="block text-sm font-semibold text-[#1A1A1A]">
           Your question
         </label>
         <textarea
-          id="help-question"
+          id={questionId}
           value={question}
           onChange={(e) => change(e.target.value)}
           maxLength={MAX_QUESTION_LENGTH}
           rows={3}
           placeholder="For example: How do I apply to a project?"
-          className="hsf-input"
+          className={compact ? "hsf-input min-h-24 flex-1 resize-y" : "hsf-input"}
         />
         <button
           type="button"
@@ -202,7 +202,7 @@ export default function HelpAssistant() {
         </div>
       </CardSurface>
 
-      <section className="hsf-card hsf-card-still p-6">
+      {!compact && <section className="hsf-card hsf-card-still p-6">
         <h2 className="text-lg font-medium tracking-tight text-[#1A1A1A]">Need to reach a person?</h2>
         <p className="mt-2 text-sm text-[rgba(26,26,26,0.62)]">
           This assistant is separate from your conversations with volunteers and organizations, and it can&apos;t see them.
@@ -216,7 +216,7 @@ export default function HelpAssistant() {
             links={[{ label: "Messages", path: "/messages" }]}
           />
         </div>
-      </section>
+      </section>}
     </div>
   );
 }

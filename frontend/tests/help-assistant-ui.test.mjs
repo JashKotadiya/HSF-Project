@@ -44,6 +44,22 @@ test('the assistant is clearly labeled as an AI prototype and says what it canno
   assert.ok(text.includes("can't send messages, apply to projects, approve applicants or change your account"));
 });
 
+test('compact assistant keeps its question controls and uses a distinct field label', async t => {
+  const ui = mount(t, 'components/help/HelpAssistant.tsx', {
+    auth: volunteer,
+    props: { compact: true, questionId: 'dock-help-question' },
+    fetch: () => answer('Use Browse Projects.'),
+  });
+  await ui.settle();
+  assert.equal(questionField(ui).props.id, 'dock-help-question');
+  assert.ok(ui.find(node => node.type === 'label' && node.props.htmlFor === 'dock-help-question'));
+  assert.ok(ui.button('Ask'));
+  assert.ok(ui.text().includes('Gemini'));
+  assert.ok(!ui.text().includes('Need to reach a person?'));
+  await ask(ui, 'How do I apply?');
+  assert.ok(ui.text().includes('Use Browse Projects.'));
+});
+
 test('direct messaging stays separate and reachable, for each kind of account', async t => {
   const forVolunteer = await setup(t);
   assert.ok(forVolunteer.text().includes('Need to reach a person?'));
@@ -347,6 +363,24 @@ test('the page that hosts the assistant renders it', async t => {
   assert.ok(questionField(ui));
 });
 
+test('Help offers common questions for both roles alongside the full assistant', async t => {
+  const ui = mount(t, 'app/help/page.tsx', {
+    auth: signedOut,
+    fetch: () => json({}),
+  });
+  await ui.settle();
+  assert.equal(ui.all(node => node.type === 'details').length, 8);
+  assert.ok(ui.text().includes('For volunteers'));
+  assert.ok(ui.text().includes('For organizations'));
+  assert.ok(ui.text().includes('Can we message before an application is approved?'));
+  assert.ok(ui.text().includes('Is my contact email shared automatically?'));
+  assert.ok(ui.all(node => node.type === 'summary').every(node => node.props.className.includes('focus-visible')));
+  for (const link of ui.all(node => node.type === 'Link' && node.props.href !== '/')) {
+    assert.ok(fs.existsSync(new URL(`../src/app${link.props.href}/page.tsx`, import.meta.url)), `${link.props.href} should lead to a page`);
+  }
+  assert.ok(ui.text().includes('AI help'));
+});
+
 // ---- The bundled guide matches the real screens (issue #117) --------------------------------
 
 const read = relative => fs.readFileSync(new URL(relative, import.meta.url), 'utf8');
@@ -394,6 +428,7 @@ test('the guide explains Messages and New message for both roles, and points peo
   assert.match(workspace, /Inbox/);
   assert.match(read('../src/components/messaging/ConversationView.tsx'), /read only/);
   assert.match(read('../src/components/layout/Navbar.tsx'), /"\/messages"/);
+  assert.match(messages.text, /Messages & AI/);
   assert.match(topics.applicants.text, /use Messages/);
   // Nothing in the guide sends people looking for message links on pages that no longer have them.
   for (const topic of Object.values(topics)) {

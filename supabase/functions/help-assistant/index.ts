@@ -109,7 +109,7 @@ const TOPICS: Topic[] = [
     title: "Messages and New message",
     path: "/messages",
     text:
-      "Volunteers and organizations talk about an application in Messages. Choose Messages in the top bar, or the Messages button at the bottom right of any page, which also has an Open full inbox link. Your Inbox lists your conversations: open one to read it and send a message. To start a new conversation, choose New message, then pick an application: volunteers pick the organization and project, organizations pick the applicant. Applications that are pending or approved can be messaged, so you can talk before approval. A conversation for a rejected application stays visible but is read only. Messages stay inside HSF; email is separate.",
+      "Volunteers and organizations talk about an application in Messages. Choose Messages in the top bar, or open Messages & AI at the bottom right. That panel opens on Messages and has an AI Assistant option; it also links to the full inbox. Your Inbox lists your conversations: open one to read it and send a message. To start a new conversation, choose New message, then pick an application: volunteers pick the organization and project, organizations pick the applicant. Applications that are pending or approved can be messaged, so you can talk before approval. A conversation for a rejected application stays visible but is read only. Messages stay inside HSF; email is separate.",
   },
   {
     id: "org-settings",
