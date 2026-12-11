@@ -34,11 +34,13 @@ test('signed-in users can open and close AI Assistant beside Messages', async t 
     },
   });
   await ui.settle();
-  const launcher = ui.button('AI Assistant');
+  const launcher = ui.button('AI');
   assert.ok(launcher);
   assert.ok(ui.button('Messages'));
   assert.equal(launcher.props['aria-controls'], 'assistant-panel');
-  ui.click('AI Assistant'); await ui.settle();
+  assert.equal(launcher.props['aria-label'], 'Open AI Assistant');
+  assert.match(launcher.props.className, /h-12 w-12/);
+  ui.click('AI'); await ui.settle();
   const panel = ui.find(node => node.type === 'dialog' && node.props.id === 'assistant-panel');
   assert.ok(panel);
   assert.equal(panel.props['aria-labelledby'], 'assistant-panel-title');
@@ -48,7 +50,7 @@ test('signed-in users can open and close AI Assistant beside Messages', async t 
   const close = ui.find(node => node.type === 'button' && node.props['aria-label'] === 'Close AI Assistant');
   close.props.onClick(); await ui.settle();
   assert.equal(ui.find(node => node.type === 'dialog'), undefined);
-  assert.ok(ui.button('AI Assistant'));
+  assert.ok(ui.button('AI'));
   assert.ok(ui.button('Messages'));
   assert.equal(document.activeElement, launcher.props.ref.current);
 });
@@ -63,9 +65,9 @@ test('AI Assistant stays available on Messages, but not while signed out or load
     auth: { user: { id: 'volunteer' }, role: 'volunteer', loading: false }, pathname: () => '/messages', stubs,
   });
   await signedIn.settle();
-  assert.ok(signedIn.button('AI Assistant'));
+  assert.ok(signedIn.button('AI'));
   assert.equal(signedIn.button('Messages'), undefined);
-  signedIn.click('AI Assistant'); await signedIn.settle();
+  signedIn.click('AI'); await signedIn.settle();
   const panel = signedIn.find(node => node.type === 'dialog');
   let prevented = false;
   panel.props.onKeyDown({ key: 'Escape', preventDefault() { prevented = true; } });
@@ -79,7 +81,7 @@ test('AI Assistant stays available on Messages, but not while signed out or load
   ]) {
     const ui = mount(t, 'components/messaging/MessagingDock.tsx', { auth, pathname: () => '/messages', stubs });
     await ui.settle();
-    assert.equal(ui.button('AI Assistant'), undefined);
+    assert.equal(ui.button('AI'), undefined);
   }
 });
 
@@ -95,7 +97,7 @@ test('Help keeps the full assistant and hides its floating launcher', async t =>
       pathname: () => pathname, stubs,
     });
     await ui.settle();
-    assert.equal(ui.button('AI Assistant'), undefined);
+    assert.equal(ui.button('AI'), undefined);
     assert.ok(ui.button('Messages'));
   }
   const page = mount(t, 'app/help/page.tsx', {

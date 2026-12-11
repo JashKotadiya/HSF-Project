@@ -34,9 +34,8 @@ function AssistantOnlyDock() {
   </>;
 }
 function AssistantLauncher({ launcher, onClick }: { launcher: React.RefObject<HTMLButtonElement | null>; onClick: () => void }) {
-  return <button ref={launcher} type="button" aria-haspopup="dialog" aria-expanded={false} aria-controls="assistant-panel" onClick={onClick} className="application-action application-action-secondary min-h-12 gap-2 rounded-full px-4 py-3 shadow-lg" aria-label="Open AI Assistant">
-    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m12 2 1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2Z" /><path d="m19 17 .7 2.3L22 20l-2.3.7L19 23l-.7-2.3L16 20l2.3-.7L19 17Z" /></svg>
-    AI Assistant
+  return <button ref={launcher} type="button" aria-haspopup="dialog" aria-expanded={false} aria-controls="assistant-panel" onClick={onClick} title="AI Assistant" className="application-action application-action-secondary h-12 w-12 min-h-12 shrink-0 !rounded-full !p-0 shadow-lg" aria-label="Open AI Assistant">
+    AI
   </button>;
 }
 function Dock({ userId, role, showAssistant }: { userId: string; role: AppRole; showAssistant: boolean }) {
@@ -56,7 +55,7 @@ function Dock({ userId, role, showAssistant }: { userId: string; role: AppRole; 
     if (!assistantOpen && restoreAssistantFocus.current) { assistantLauncher.current?.focus(); restoreAssistantFocus.current = false; }
   }, [open, assistantOpen]);
   return <>
-    <div aria-hidden="true" className={showAssistant ? "h-28" : "h-24"} />
+    <div aria-hidden="true" className="h-24" />
     {!open && !assistantOpen && <div className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[60] flex max-w-[calc(100vw-2rem)] flex-wrap justify-end gap-2 sm:right-6">
       {showAssistant && <AssistantLauncher launcher={assistantLauncher} onClick={() => setAssistantOpen(true)} />}
       <button ref={launcher} type="button" aria-haspopup="dialog" aria-expanded={false} aria-controls="messaging-panel" onClick={() => setOpen(true)} className="application-action application-action-primary min-h-12 gap-3 rounded-full px-5 py-3 shadow-lg" aria-label={`Open messages${!inbox.error && unread ? `, ${unread} unread` : ""}`}>
