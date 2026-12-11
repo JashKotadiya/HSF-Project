@@ -149,8 +149,8 @@ export default function HelpAssistant({ compact = false, questionId = "help-ques
   }
 
   return (
-    <div className={compact ? "space-y-4" : "space-y-6"}>
-      <CardSurface as="section" feature still className={compact ? "space-y-4 p-4 sm:p-5" : "space-y-4 p-7"}>
+    <div className={compact ? "flex min-h-full flex-1 flex-col" : "space-y-6"}>
+      <CardSurface as="section" feature still className={compact ? "flex flex-1 flex-col gap-4 p-4 sm:p-5" : "space-y-4 p-7"}>
         <div className="flex items-center gap-3">
           <h2 className="text-xl font-medium tracking-tight text-[#1A1A1A]">AI help</h2>
           <span className="hsf-pill">Prototype</span>
@@ -174,7 +174,7 @@ export default function HelpAssistant({ compact = false, questionId = "help-ques
           maxLength={MAX_QUESTION_LENGTH}
           rows={3}
           placeholder="For example: How do I apply to a project?"
-          className="hsf-input"
+          className={compact ? "hsf-input min-h-24 flex-1 resize-y" : "hsf-input"}
         />
         <button
           type="button"

@@ -79,7 +79,7 @@ function CombinedPanel({ userId, role, inbox, applicationId, onSelect, onClose }
       <button type="button" aria-pressed={active === "assistant"} onClick={() => setActive("assistant")} className={`min-h-11 flex-1 rounded-lg px-3 text-sm font-semibold ${active === "assistant" ? "bg-[#EDE9FF] text-[#4A0E99]" : "text-[#5B6B7C] hover:bg-[#F7F8FB]"}`}>AI Assistant</button>
     </div>
     {active === "messages" && <div className="flex min-h-0 flex-1 flex-col"><MessagingWorkspace compact userId={userId} role={role} inbox={inbox} applicationId={applicationId} onSelect={onSelect} /></div>}
-    <div hidden={active !== "assistant"} className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4"><HelpAssistant compact questionId="dock-help-question" /></div>
+    <div hidden={active !== "assistant"} className={active === "assistant" ? "flex min-h-0 flex-1 flex-col overflow-y-auto p-3 sm:p-4" : "hidden"}><HelpAssistant compact questionId="dock-help-question" /></div>
   </dialog>;
 }
 function AssistantPanel({ onClose }: { onClose: () => void }) {
@@ -93,7 +93,7 @@ function AssistantPanel({ onClose }: { onClose: () => void }) {
       <div><h2 id="assistant-panel-title" className="font-bold">AI Assistant</h2><Link href="/help" className="inline-block py-1 text-xs text-[#D3E6F2] underline">Open full Help page</Link></div>
       <button type="button" onClick={onClose} aria-label="Close AI Assistant" className="flex h-11 w-11 items-center justify-center rounded-lg text-2xl hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white">×</button>
     </header>
-    <div className="min-h-0 overflow-y-auto p-3 sm:p-4"><HelpAssistant compact questionId="dock-help-question" /></div>
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3 sm:p-4"><HelpAssistant compact questionId="dock-help-question" /></div>
   </dialog>;
 }
 function MessagePanel({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
