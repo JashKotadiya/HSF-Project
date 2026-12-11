@@ -22,7 +22,7 @@ test('organization actions retain decisions without a scattered messaging link',
   assert.ok(ui.button('Approve'));
 });
 
-test('signed-in users can open and close AI Assistant beside Messages', async t => {
+test('one launcher offers Messages and AI Assistant, then restores focus after closing', async t => {
   const document = { activeElement: null };
   const ui = mount(t, 'components/messaging/MessagingDock.tsx', {
     auth: { user: { id: 'volunteer' }, role: 'volunteer', loading: false },
@@ -34,25 +34,55 @@ test('signed-in users can open and close AI Assistant beside Messages', async t 
     },
   });
   await ui.settle();
-  const launcher = ui.button('AI');
+  const launcher = ui.button('Messages & AI');
   assert.ok(launcher);
+  assert.equal(ui.button('Messages'), undefined);
+  assert.equal(ui.button('AI Assistant'), undefined);
+  assert.equal(launcher.props['aria-controls'], 'quick-access-actions');
+  assert.equal(launcher.props['aria-expanded'], false);
+  ui.click('Messages & AI'); await ui.settle();
   assert.ok(ui.button('Messages'));
-  assert.equal(launcher.props['aria-controls'], 'assistant-panel');
-  assert.equal(launcher.props['aria-label'], 'Open AI Assistant');
-  assert.match(launcher.props.className, /h-12 w-12/);
-  ui.click('AI'); await ui.settle();
+  assert.ok(ui.button('AI Assistant'));
+  assert.equal(ui.button('Messages & AI').props['aria-expanded'], true);
+  let prevented = false;
+  ui.find(node => node.props?.id === 'quick-access-actions').props.onKeyDown({ key: 'Escape', preventDefault() { prevented = true; } });
+  await ui.settle();
+  assert.equal(prevented, true);
+  assert.equal(ui.button('AI Assistant'), undefined);
+  assert.equal(document.activeElement, launcher.props.ref.current);
+  ui.click('Messages & AI'); await ui.settle();
+  ui.click('AI Assistant'); await ui.settle();
   const panel = ui.find(node => node.type === 'dialog' && node.props.id === 'assistant-panel');
   assert.ok(panel);
   assert.equal(panel.props['aria-labelledby'], 'assistant-panel-title');
   assert.ok(ui.all(node => node.type === 'Link' && node.props.href === '/help', panel).length);
   assert.equal(ui.find(node => node.type === 'HelpAssistant', panel).props.compact, true);
-  assert.equal(ui.button('Messages'), undefined);
+  assert.equal(ui.button('Messages & AI'), undefined);
   const close = ui.find(node => node.type === 'button' && node.props['aria-label'] === 'Close AI Assistant');
   close.props.onClick(); await ui.settle();
   assert.equal(ui.find(node => node.type === 'dialog'), undefined);
-  assert.ok(ui.button('AI'));
-  assert.ok(ui.button('Messages'));
+  assert.ok(ui.button('Messages & AI'));
+  assert.equal(ui.button('AI Assistant'), undefined);
   assert.equal(document.activeElement, launcher.props.ref.current);
+});
+
+test('shared launcher still opens the Messages panel and keeps unread count', async t => {
+  const ui = mount(t, 'components/messaging/MessagingDock.tsx', {
+    auth: { user: { id: 'volunteer' }, role: 'volunteer', loading: false },
+    stubs: {
+      '@/components/messaging/useConversations': { useConversations: () => ({ conversations: [{ unread_count: 2 }], error: null }) },
+      '@/components/messaging/MessagingWorkspace': { __esModule: true, default: 'MessagingWorkspace' },
+      '@/components/help/HelpAssistant': { __esModule: true, default: 'HelpAssistant' },
+    },
+  });
+  await ui.settle();
+  assert.match(ui.button('Messages & AI 2').props['aria-label'], /2 unread messages/);
+  ui.click('Messages & AI 2'); await ui.settle();
+  const messagesChoice = ui.find(node => node.type === 'button' && node.props.className?.includes('application-action-secondary') && ui.text(node).includes('unread'));
+  assert.ok(messagesChoice);
+  messagesChoice.props.onClick(); await ui.settle();
+  assert.ok(ui.find(node => node.type === 'dialog' && node.props.id === 'messaging-panel'));
+  assert.equal(ui.button('Messages & AI 2'), undefined);
 });
 
 test('AI Assistant stays available on Messages, but not while signed out or loading', async t => {
