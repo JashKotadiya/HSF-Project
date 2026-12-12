@@ -2,6 +2,8 @@
 
 HSF Project is a volunteer opportunity platform for the Human Service Forum. It connects nonprofit organizations with volunteers who can contribute technical skills to community projects. Organizations can publish their needs, review applications, and manage project listings. Volunteers can discover opportunities, apply with a resume, and track their application status.
 
+For the client guide, see the [single Google Doc](https://docs.google.com/document/d/1TeMQZ9ZKmMRR6eXrI6Ral0KacD80-sR5VdMtc0Y32K4/edit) or the [local quick start](docs/client-website-guide.md).
+
 ## Features
 
 - Email and password registration and login with volunteer and nonprofit roles.
@@ -93,6 +95,10 @@ Apply `supabase/project_outcomes.sql` after the base `posts` schema. Organizatio
 HSF staff open **HSF Impact** at `/impact`. A trusted Supabase administrator must grant approved staff accounts the boolean `hsf_impact_admin: true` in server-managed `app_metadata`. Staff can sign in again to refresh the navigation link. The reporting RPC checks the current staff grant each time and returns aggregate counts. Use the [Supabase Auth Admin API](https://supabase.com/docs/reference/javascript/auth-admin-updateuserbyid) from a trusted server when setting the grant.
 
 Enable email and password authentication and configure authentication redirects for your local frontend URL, normally `http://localhost:3000`. If email confirmation is enabled, confirm your email before signing in.
+
+For email sign-in and password reset, set Supabase **Authentication → URL Configuration → Site URL** to the hosted frontend. Add the exact frontend root and `/reset-password` URLs for each test or hosted environment. For local development, add `http://localhost:3000/` and `http://localhost:3000/reset-password`. Keep the `{{ .ConfirmationURL }}` links in both the Magic Link and Reset Password email templates. The frontend uses Supabase's browser (implicit) email flow.
+
+Set up [custom SMTP for Supabase Auth](https://supabase.com/docs/guides/auth/auth-smtp) before sending these emails to client accounts. This setting is separate from the application notification email relay. With test volunteer and organization accounts, verify **Sign in without a password (magic link)** opens the correct dashboard and **Forgot password?** lets users set a new password and sign in with it. Test an expired link and one that has already been used.
 
 ### 4. Add environment variables
 
@@ -203,3 +209,14 @@ Run these commands from `frontend/`:
 - **Database table, column, or storage errors:** Confirm that the development Supabase project has the base schema and the required setup scripts applied.
 - **PowerShell blocks npm:** Use `npm.cmd` in place of `npm`, for example `npm.cmd run dev`.
 - **Port 3000 is occupied:** Start the frontend on port 3001 and use that URL in the browser and your Supabase authentication redirect configuration.
+
+## Client handoff source files
+
+The [Google Doc](https://docs.google.com/document/d/1TeMQZ9ZKmMRR6eXrI6Ral0KacD80-sR5VdMtc0Y32K4/edit) combines these sections in this order. Its volunteer screenshots were captured from the local website. Check them again after hosting. The organization menu picture still needs an organization account screenshot.
+
+1. [Quick start guide](docs/client-website-guide.md)
+2. [Feature guide](docs/client-feature-guide.md)
+3. [Admin and maintenance guide](docs/client-admin-guide.md)
+4. [Troubleshooting and support guide](docs/client-support-guide.md)
+5. [Technical overview](docs/client-technical-overview.md)
+6. [Handoff checklist](docs/client-handoff-checklist.md)

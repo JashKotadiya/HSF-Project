@@ -32,7 +32,9 @@ const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
-    detectSessionInUrl: true,
+    // Recovery is handled by a separate client so a reset link cannot replace the active account.
+    detectSessionInUrl: (url, params) => url.pathname !== "/reset-password" &&
+      params.type !== "recovery" && Boolean(params.access_token || params.error_description),
     lock: authLock,
   },
 });

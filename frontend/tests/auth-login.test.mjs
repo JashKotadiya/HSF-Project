@@ -2,6 +2,27 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, deferred } from './helpers/auth.mjs';
 
+test('a recovery link updates its own session without publishing a sign-in', async t => {
+  const env = setup(t);
+  const hash = `#type=recovery&access_token=${env.accessToken}&refresh_token=test-refresh-token`;
+  const client = await env.emailAuth.openRecoverySession(hash);
+  assert.ok(client);
+  assert.equal((await env.supabase.auth.getSession()).data.session, null);
+  await env.emailAuth.saveRecoveredPassword(client, 'a-new-test-password');
+  const update = env.requests.find(item => item.path === '/auth/v1/user' && item.method === 'PUT');
+  assert.equal(update.body.password, 'a-new-test-password');
+  assert.equal(update.headers.get('Authorization'), `Bearer ${env.accessToken}`);
+  assert.equal(env.requests.find(item => item.path === '/auth/v1/logout').search.get('scope'), 'local');
+  assert.ok(!env.events.includes('SIGNED_IN'));
+});
+
+test('a regular sign-in link or a missing token cannot open the reset form', async t => {
+  const env = setup(t);
+  assert.equal(await env.emailAuth.openRecoverySession(`#type=magiclink&access_token=${env.accessToken}&refresh_token=test`), null);
+  assert.equal(await env.emailAuth.openRecoverySession(`#type=recovery&access_token=${env.accessToken}`), null);
+  assert.equal(env.requests.length, 0);
+});
+
 for (const [role, selected] of [
   ['nonprofit', 'volunteer'],
   ['volunteer', 'nonprofit'],
