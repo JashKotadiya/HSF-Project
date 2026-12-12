@@ -4,7 +4,7 @@ Try the step in the third column once. If the problem continues, send it to the 
 
 | Symptom | Likely cause | What you can try | When to contact support |
 | --- | --- | --- | --- |
-| Cannot sign in | Wrong account type, password, or unconfirmed email | Choose your account type for password sign-in, try a **magic link**, or choose **Forgot password?** to reset it. | If you still cannot sign in or cannot access your account email. |
+| Cannot sign in | Wrong account type, password, or unconfirmed email | Choose your account type for password sign-in, try a **magic link**, or choose **Forgot password?** to reset it. For Google or Microsoft, use your HSF account email. | If you still cannot sign in or cannot access your account email. |
 | Email works for Volunteer but fails for Organization | The address belongs to a volunteer account | Use **I am a Volunteer** for that email. To create a separate organization account, sign up with a different email you control. | If you believe the account was registered with the wrong type and need help with existing records. |
 | Page will not load | Temporary connection or service problem | Refresh once, or choose Retry if shown. | If it fails again, especially for several people. |
 | Saved data looks wrong | Save did not finish, a filter is active, or the account is different | Check the saved confirmation, filters, and account type. Refresh once. | If a project, application, decision, or outcome still differs from what was saved. |

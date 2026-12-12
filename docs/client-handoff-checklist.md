@@ -23,6 +23,7 @@ Complete this with HSF and the hosting owner before the public launch. The boxes
 - [ ] Document the deployment sequence for database scripts, email functions, backend, and frontend. Test it in a nonproduction environment first.
 - [ ] Test sign-up, sign-in, project creation, applying, decisions, messages, outcome reporting, and HSF Impact with separate test accounts on the hosted site.
 - [ ] Configure Supabase Auth email and verify magic links and password reset on the hosted site with both account types.
+- [ ] Configure Google and Microsoft in Supabase, enable the buttons, and check new account signup and sign-in for each provider and account type.
 - [ ] Send test application and decision emails. Confirm who monitors failed delivery.
 - [ ] Check these guides and screenshots against the hosted screens. Replace any picture that no longer matches the website.
 

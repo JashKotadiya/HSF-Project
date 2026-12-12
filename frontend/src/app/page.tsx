@@ -8,6 +8,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { signInWithRole } from "@/lib/signInWithRole";
 import { loginPathFor, safeReturnPath } from "@/lib/returnPath";
 import { requestEmailLink } from "@/lib/emailAuth";
+import { signInProviders, startProviderSignIn } from "@/lib/providerSignIn";
 
 type Tab = "volunteer" | "organization";
 type Mode = "login" | "signup" | "magic" | "recovery";
@@ -39,6 +40,7 @@ export default function AuthPortal() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const emailForm = authMode === "magic" || authMode === "recovery" ? emailForms[authMode] : null;
+  const providersAwaitingSetup = signInProviders.filter(provider => !provider.enabled).map(provider => provider.label);
 
   function changeMode(mode: Mode) {
     setAuthMode(mode);
@@ -68,6 +70,21 @@ export default function AuthPortal() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [returnPath]);
+
+  async function handleProviderSignIn(provider: (typeof signInProviders)[number]) {
+    if (loading || !provider.enabled) return;
+    setError(null);
+    setMessage(null);
+    setLoading(true);
+    try {
+      const signupRole = authMode === "signup" ? (activeTab === "organization" ? "nonprofit" : "volunteer") : undefined;
+      const url = await startProviderSignIn(provider.id, window.location.origin, window.sessionStorage, returnPath, signupRole);
+      window.location.assign(url);
+    } catch {
+      setError(`Couldn’t connect to ${provider.label}. Try again or use your email and password.`);
+      setLoading(false);
+    }
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -115,6 +132,30 @@ export default function AuthPortal() {
       </div>
     );
   }
+
+  const providerOptions = (
+    <>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {signInProviders.map(provider => (
+          <button
+            key={provider.id}
+            type="button"
+            disabled={loading || !provider.enabled}
+            aria-describedby={provider.enabled ? undefined : "provider-setup-status"}
+            onClick={() => handleProviderSignIn(provider)}
+            className="application-action application-action-secondary w-full"
+          >
+            {`${authMode === "signup" ? "Sign up" : "Sign in"} with ${provider.label}`}
+          </button>
+        ))}
+      </div>
+      {providersAwaitingSetup.length > 0 && (
+        <p id="provider-setup-status" className="text-xs leading-relaxed text-[#536273]">
+          {`${providersAwaitingSetup.join(" and ")} ${authMode === "signup" ? "sign-up" : "sign-in"} will be available after setup.`}
+        </p>
+      )}
+    </>
+  );
 
   return (
     <main className="hsf-auth-page">
@@ -238,6 +279,7 @@ export default function AuthPortal() {
                   <button type="button" disabled={loading} onClick={() => changeMode("magic")} className="application-action application-action-secondary w-full">
                     Sign in without a password (magic link)
                   </button>
+                  {providerOptions}
                   <button type="button" disabled={loading} onClick={() => changeMode("recovery")} className="application-action application-action-secondary w-full">
                     Forgot password?
                   </button>
@@ -251,6 +293,10 @@ export default function AuthPortal() {
               </>
             ) : (
               <>
+                <div role="group" aria-labelledby="other-signup-options" className="grid gap-2 border-t border-[#DDD8ED] pt-4">
+                  <p id="other-signup-options" className="text-sm font-semibold text-[#092130]">Other ways to sign up</p>
+                  {providerOptions}
+                </div>
                 <p className="mt-4">
                   Already have an account?{" "}
                   <button type="button" disabled={loading} onClick={() => changeMode("login")} className="hsf-link">Log in</button>
