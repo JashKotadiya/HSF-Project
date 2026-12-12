@@ -2,6 +2,61 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, deferred } from './helpers/auth.mjs';
 
+test('passwordless sign-in requests a magic link for existing accounts', async t => {
+  const env = setup(t);
+  await env.ui.settle();
+  env.ui.click('Sign in without a password (magic link)');
+  assert.match(env.ui.text(), /Passwordless sign-in.*Send magic link/);
+  env.ui.fillEmail();
+  assert.equal(env.ui.find(node => node.type === 'input' && node.props.type === 'password'), undefined);
+  await env.ui.submit();
+  await env.ui.settle();
+  const request = env.requests.find(item => item.path === '/auth/v1/otp');
+  assert.equal(request.body.email, env.user.email);
+  assert.equal(request.body.create_user, false);
+  assert.equal(request.search.get('redirect_to'), 'http://localhost:3000/');
+  assert.match(env.ui.text(), /If an account uses that email/);
+  assert.deepEqual(env.redirects, []);
+});
+
+test('an unknown email receives the same sign-in guidance', async t => {
+  const env = setup(t, { unknownEmail: true });
+  await env.ui.settle();
+  env.ui.click('Sign in without a password (magic link)');
+  env.ui.fillEmail();
+  await env.ui.submit();
+  await env.ui.settle();
+  assert.match(env.ui.text(), /If an account uses that email/);
+  assert.doesNotMatch(env.ui.text(), /Signups not allowed/);
+});
+
+test('signup with an already registered email explains how to use the existing role', async t => {
+  const env = setup(t, { existingEmail: true });
+  await env.ui.settle();
+  env.ui.click('I am an Organization');
+  env.ui.click('Sign up');
+  env.ui.fill();
+  await env.ui.submit();
+  await env.ui.settle();
+  assert.match(env.ui.text(), /Each email has one account type.*sign in with the account type you originally chose/);
+  assert.doesNotMatch(env.ui.text(), /User already registered/);
+  assert.deepEqual(env.redirects, []);
+});
+
+test('forgot password requests an email to the dedicated reset page', async t => {
+  const env = setup(t);
+  await env.ui.settle();
+  env.ui.click('Forgot password?');
+  env.ui.fillEmail();
+  await env.ui.submit();
+  await env.ui.settle();
+  const request = env.requests.find(item => item.path === '/auth/v1/recover');
+  assert.equal(request.body.email, env.user.email);
+  assert.equal(request.search.get('redirect_to'), 'http://localhost:3000/reset-password');
+  assert.match(env.ui.text(), /you’ll receive a password reset link/);
+  assert.deepEqual(env.redirects, []);
+});
+
 for (const [role, selected] of [
   ['nonprofit', 'I am a Volunteer'],
   ['volunteer', 'I am an Organization'],

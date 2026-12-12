@@ -6,10 +6,25 @@ import supabase from "@/lib/supabase";
 import { dashboardPathForRole } from "@/lib/roles";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { signInWithRole } from "@/lib/signInWithRole";
-import { safeReturnPath } from "@/lib/returnPath";
+import { loginPathFor, safeReturnPath } from "@/lib/returnPath";
+import { requestEmailLink } from "@/lib/emailAuth";
 
 type Tab = "volunteer" | "organization";
-type Mode = "login" | "signup";
+type Mode = "login" | "signup" | "magic" | "recovery";
+const signupEmailGuidance = "Check your email for a confirmation link if this is a new account. If you already use this email, sign in with the account type you originally chose.";
+
+const emailForms = {
+  magic: {
+    title: "Passwordless sign-in",
+    description: "Enter the email on your HSF account. We’ll send you a one-time magic link that signs you in without a password.",
+    submit: "Send magic link",
+  },
+  recovery: {
+    title: "Reset your password",
+    description: "Enter the email on your account to get a reset link. Your account type stays the same.",
+    submit: "Send reset link",
+  },
+};
 
 export default function AuthPortal() {
   const router = useRouter();
@@ -21,13 +36,16 @@ export default function AuthPortal() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  // Supabase redirects back here with ?error=... when an email/OAuth link fails.
-  const [error, setError] = useState<string | null>(() => {
-    if (typeof window === "undefined") return null;
-    const params = new URLSearchParams(window.location.search);
-    return params.get("error_description") ?? params.get("error");
-  });
+  const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const emailForm = authMode === "magic" || authMode === "recovery" ? emailForms[authMode] : null;
+
+  function changeMode(mode: Mode) {
+    setAuthMode(mode);
+    setPassword("");
+    setError(null);
+    setMessage(null);
+  }
 
   // Where to go after sign-in, e.g. the conversation a notification pointed to.
   const [returnPath] = useState<string | null>(() => {
@@ -41,21 +59,15 @@ export default function AuthPortal() {
   }, [user, role, router, returnPath]);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get("code");
-
-    if (params.has("error") || params.has("error_description")) {
-      window.history.replaceState(null, "", "/");
-      return;
-    }
-
-    if (code) {
-      void supabase.auth.exchangeCodeForSession(window.location.href).then(({ error: exchangeError }) => {
-        if (exchangeError) setError(exchangeError.message);
-        window.history.replaceState(null, "", "/");
-      }).catch(() => setError("Couldn't finish signing in. Try again."));
-    }
-  }, []);
+    const timer = window.setTimeout(() => {
+      const query = new URLSearchParams(window.location.search);
+      const fragment = new URLSearchParams(window.location.hash?.slice(1));
+      if (![query, fragment].some(params => params.has("error") || params.has("error_description"))) return;
+      setError("This email link is invalid or has expired. Request a new link and try again.");
+      window.history.replaceState(null, "", loginPathFor(returnPath));
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [returnPath]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,20 +79,23 @@ export default function AuthPortal() {
     const actualRole = activeTab === "organization" ? "nonprofit" : "volunteer";
 
     try {
-      if (authMode === "signup") {
+      if (authMode === "magic" || authMode === "recovery") {
+        setMessage(await requestEmailLink(authMode, email, window.location.origin));
+        setLoading(false);
+      } else if (authMode === "signup") {
         const { data, error: signUpError } = await supabase.auth.signUp({
           email,
           password,
           options: { data: { role: actualRole } },
         });
-        if (signUpError) throw signUpError;
+        if (signUpError && signUpError.code !== "user_already_exists" && signUpError.code !== "email_exists") {
+          throw signUpError;
+        }
 
         // With email confirmation on, there's no session yet; the profile is
         // created on first sign-in (or by the DB trigger).
         if (!data.session) {
-          setMessage(
-            "Check your email to confirm your account. After you confirm, sign in once — your profile will be created automatically if it does not exist yet."
-          );
+          setMessage(signupEmailGuidance);
           setLoading(false);
         }
       } else {
@@ -117,7 +132,7 @@ export default function AuthPortal() {
         </header>
 
         <div className="hsf-auth-form">
-          <div className="hsf-auth-roles grid grid-cols-2 gap-1" aria-label="Account type" role="group">
+          {!emailForm && <div className="hsf-auth-roles grid grid-cols-2 gap-1" aria-label="Account type" role="group">
             <button
               type="button"
               disabled={loading}
@@ -136,17 +151,24 @@ export default function AuthPortal() {
             >
               I am an Organization
             </button>
-          </div>
+          </div>}
 
           <div className="mb-6">
             <h2 className="hsf-heading text-3xl font-semibold text-[#092130]">
-              {authMode === "login" ? "Welcome back" : "Create an account"}
+              {emailForm?.title ?? (authMode === "login" ? "Welcome back" : "Create an account")}
             </h2>
             <p className="mt-1 text-sm text-[rgba(26,26,26,0.6)]">
-              {activeTab === "volunteer"
+              {emailForm?.description ?? (activeTab === "volunteer"
                 ? "Find a cause you care about and start making a difference."
-                : "Find the right talent to drive your mission forward."}
+                : "Find the right talent to drive your mission forward.")}
             </p>
+            {!emailForm && (
+              <p className="mt-2 text-sm text-[#536273]">
+                {authMode === "signup"
+                  ? "Each email has one account type. Use a different email if you need a second account."
+                  : "Choose the account type you used at sign-up. Each email has one account type."}
+              </p>
+            )}
           </div>
 
           {error && (
@@ -178,10 +200,8 @@ export default function AuthPortal() {
               />
             </div>
 
-            <div>
-              <label htmlFor="auth-password" className="mb-2 block text-sm font-semibold text-[#1A1A1A]">
-                Password
-              </label>
+            {!emailForm && <div>
+              <label htmlFor="auth-password" className="mb-2 block text-sm font-semibold text-[#1A1A1A]">Password</label>
               <input
                 id="auth-password"
                 type="password"
@@ -193,43 +213,48 @@ export default function AuthPortal() {
                 placeholder="••••••••"
                 className="hsf-input"
               />
-            </div>
+            </div>}
 
             <button
               type="submit"
               disabled={loading}
               className="application-action application-action-primary !min-h-12 w-full"
             >
-              {loading
+              {emailForm ? (loading ? "Sending..." : emailForm.submit) : loading
                 ? authMode === "login" ? "Signing in..." : "Creating account..."
                 : authMode === "login" ? "Sign In" : "Sign Up"}
             </button>
           </form>
 
           <div className="mt-6 text-sm text-[rgba(26,26,26,0.6)]">
-            {authMode === "login" ? (
+            {emailForm ? (
+              <button type="button" disabled={loading} onClick={() => changeMode("login")} className="hsf-link">
+                Back to password sign-in
+              </button>
+            ) : authMode === "login" ? (
               <>
-                Don&apos;t have an account?{" "}
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => { setAuthMode("signup"); setError(null); }}
-                  className="hsf-link"
-                >
-                  Sign up
-                </button>
+                <div role="group" aria-labelledby="other-sign-in-options" className="grid gap-2 border-t border-[#DDD8ED] pt-4">
+                  <p id="other-sign-in-options" className="text-sm font-semibold text-[#092130]">Other sign-in options</p>
+                  <button type="button" disabled={loading} onClick={() => changeMode("magic")} className="application-action application-action-secondary w-full">
+                    Sign in without a password (magic link)
+                  </button>
+                  <button type="button" disabled={loading} onClick={() => changeMode("recovery")} className="application-action application-action-secondary w-full">
+                    Forgot password?
+                  </button>
+                </div>
+                <p className="mt-4">
+                  Don&apos;t have an account?{" "}
+                  <button type="button" disabled={loading} onClick={() => changeMode("signup")} className="hsf-link">
+                    Sign up
+                  </button>
+                </p>
               </>
             ) : (
               <>
-                Already have an account?{" "}
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => { setAuthMode("login"); setError(null); }}
-                  className="hsf-link"
-                >
-                  Log in
-                </button>
+                <p className="mt-4">
+                  Already have an account?{" "}
+                  <button type="button" disabled={loading} onClick={() => changeMode("login")} className="hsf-link">Log in</button>
+                </p>
               </>
             )}
           </div>

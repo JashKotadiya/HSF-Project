@@ -7,7 +7,9 @@ import { createClient } from '@supabase/supabase-js';
 
 const helperDirectory = path.dirname(fileURLToPath(import.meta.url));
 
-const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+const json = (body, status = 200) => new Response(JSON.stringify(body), {
+  status, headers: { 'Content-Type': 'application/json', 'X-Supabase-Api-Version': '2024-01-01' },
+});
 const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
 
 export function deferred() {
@@ -45,11 +47,19 @@ export function setup(t, settings = {}) {
       if (settings.activationError) return json({ code: 'bad_jwt', message: 'Session activation failed' }, 401);
       return json(user);
     }
+    if (url.pathname === '/auth/v1/otp') {
+      if (settings.unknownEmail) return json({ code: 'otp_disabled', message: 'Signups not allowed for otp' }, 422);
+      return json({});
+    }
+    if (url.pathname === '/auth/v1/recover') return json({});
     if (url.pathname === '/auth/v1/logout') {
       if (settings.logoutError) return json({ code: 'unexpected_failure', message: 'Temporary logout failure' }, 500);
       return new Response(null, { status: 204 });
     }
-    if (url.pathname === '/auth/v1/signup') return json(user);
+    if (url.pathname === '/auth/v1/signup') {
+      if (settings.existingEmail) return json({ code: 'user_already_exists', message: 'User already registered' }, 422);
+      return json(user);
+    }
     throw new Error(`Unexpected request: ${request.method} ${url}`);
   };
 
@@ -76,9 +86,15 @@ export function setup(t, settings = {}) {
     }).outputText;
     const exported = {};
     vm.runInNewContext(compiled, {
-      exports: exported, Error, Date, URLSearchParams,
-      process: { env: { NEXT_PUBLIC_SUPABASE_URL: 'https://database.example.test', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'test-anon-key' } },
-      window: { location: { href: 'http://localhost/', search: '' }, history: { replaceState() {} } },
+      exports: exported, Error, Date, URL, URLSearchParams,
+      process: { env: {
+        NEXT_PUBLIC_SUPABASE_URL: 'https://database.example.test',
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: 'test-anon-key',
+      } },
+      window: {
+        location: { origin: 'http://localhost:3000', search: '', hash: '' },
+        history: { replaceState() {} }, setTimeout, clearTimeout,
+      },
       require(id) {
         if (id === '@supabase/supabase-js') return { createClient(url, key, options) {
           clientOptions.push(options);
@@ -141,12 +157,16 @@ export function setup(t, settings = {}) {
     return text(node.props?.children);
   }
   return {
-    supabase, signInWithRole, requests, clientOptions, events, redirects, user, accessToken,
+    supabase, signInWithRole, emailAuth: load('lib/emailAuth.ts'),
+    requests, clientOptions, events, redirects, user, accessToken,
     ui: {
       render, settle, find, text,
       click(label) { find(node => node.type === 'button' && text(node).trim() === label).props.onClick(); render(); },
-      fill() {
+      fillEmail() {
         find(node => node.type === 'input' && node.props.type === 'email').props.onChange({ target: { value: user.email } }); render();
+      },
+      fill() {
+        this.fillEmail();
         find(node => node.type === 'input' && node.props.type === 'password').props.onChange({ target: { value: 'test-password' } }); render();
       },
       submit: () => find(node => node.type === 'form').props.onSubmit({ preventDefault() {} }),
