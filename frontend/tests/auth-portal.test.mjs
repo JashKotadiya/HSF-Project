@@ -30,6 +30,50 @@ test('an unknown email receives the same sign-in guidance', async t => {
   assert.doesNotMatch(env.ui.text(), /Signups not allowed/);
 });
 
+test('both provider buttons are visible and only configured sign-in works', async t => {
+  const env = setup(t, { microsoftEnabled: true });
+  await env.ui.settle();
+  const google = env.ui.find(node => node.type === 'button' && env.ui.text(node).trim() === 'Sign in with Google');
+  assert.equal(google.props.disabled, true);
+  assert.match(env.ui.text(), /Google sign-in will be available after setup/);
+  await google.props.onClick();
+  assert.deepEqual(env.providerRedirects, []);
+  const microsoft = env.ui.find(node => node.type === 'button' && env.ui.text(node).trim() === 'Sign in with Microsoft');
+  assert.equal(microsoft.props.disabled, false);
+  await microsoft.props.onClick();
+  assert.equal(env.providerRedirects.length, 1);
+  const redirect = new URL(env.providerRedirects[0]);
+  assert.equal(redirect.searchParams.get('provider'), 'azure');
+  assert.equal(redirect.searchParams.get('scopes'), 'email');
+  assert.equal(redirect.searchParams.get('redirect_to'), 'http://localhost:3000/auth/provider');
+  assert.ok(redirect.searchParams.get('code_challenge'));
+});
+
+test('both providers, the magic link and reset are grouped below password sign-in', async t => {
+  const env = setup(t, { googleEnabled: true, microsoftEnabled: true });
+  await env.ui.settle();
+  const options = env.ui.find(node => node.props['aria-labelledby'] === 'other-sign-in-options');
+  assert.ok(options);
+  assert.match(env.ui.text(options), /magic link.*Sign in with Google.*Sign in with Microsoft.*Forgot password\?/);
+});
+
+test('organization signup offers Google and Microsoft and carries the selected role through OAuth', async t => {
+  const env = setup(t, { googleEnabled: true, microsoftEnabled: true, provider: 'azure', missingProfile: true });
+  await env.ui.settle();
+  env.ui.click('I am an Organization');
+  env.ui.click('Sign up');
+  const google = env.ui.find(node => node.type === 'button' && env.ui.text(node).trim() === 'Sign up with Google');
+  const microsoft = env.ui.find(node => node.type === 'button' && env.ui.text(node).trim() === 'Sign up with Microsoft');
+  assert.ok(google);
+  await microsoft.props.onClick();
+  assert.equal(new URL(env.providerRedirects[0]).searchParams.get('provider'), 'azure');
+  await env.providerSignIn.finishProviderSignIn('provider-code', env.sessionStorage);
+  const request = env.requests.find(item => item.path === '/rest/v1/rpc/hsf_complete_provider_signup');
+  assert.equal(request.body.account_role, 'nonprofit');
+  assert.equal(request.headers.get('Authorization'), `Bearer ${env.accessToken}`);
+  assert.equal(env.sessionStorage.getItem('hsf-provider-signup-role'), null);
+});
+
 test('signup with an already registered email explains how to use the existing role', async t => {
   const env = setup(t, { existingEmail: true });
   await env.ui.settle();

@@ -2,6 +2,51 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, deferred } from './helpers/auth.mjs';
 
+test('Google sign-in completes with the browser verifier and preserves a local return path', async t => {
+  const env = setup(t, { role: 'nonprofit' });
+  const address = await env.providerSignIn.startProviderSignIn('google', 'http://localhost:3000', env.sessionStorage, '/messages?application=test');
+  const redirect = new URL(address);
+  assert.equal(redirect.searchParams.get('provider'), 'google');
+  assert.ok(redirect.searchParams.get('code_challenge'));
+  assert.equal((await env.supabase.auth.getSession()).data.session, null);
+  assert.equal(await env.providerSignIn.finishProviderSignIn('provider-code', env.sessionStorage), '/?next=%2Fmessages%3Fapplication%3Dtest');
+
+  const exchange = env.requests.find(request => request.search.get('grant_type') === 'pkce');
+  assert.equal(exchange.body.auth_code, 'provider-code');
+  assert.ok(exchange.body.code_verifier);
+  assert.equal(env.sessionStorage.getItem('hsf-provider-auth-code-verifier'), null);
+  assert.equal(env.sessionStorage.getItem('hsf-provider-auth'), null);
+  assert.equal((await env.supabase.auth.getSession()).data.session.user.id, env.user.id);
+});
+
+test('a rejected provider callback leaves the existing login untouched', async t => {
+  const env = setup(t, { badProviderCode: true });
+  await env.signInWithRole(env.user.email, 'test-password', 'volunteer');
+  await env.providerSignIn.startProviderSignIn('google', 'http://localhost:3000', env.sessionStorage, null);
+  await assert.rejects(env.providerSignIn.finishProviderSignIn('expired-code', env.sessionStorage), /verify provider sign-in/);
+  assert.equal((await env.supabase.auth.getSession()).data.session.user.id, env.user.id);
+  assert.equal(env.events.filter(event => event === 'SIGNED_IN').length, 1);
+});
+
+test('a new provider session waits for its profile before it becomes the active account', async t => {
+  const started = deferred(), release = deferred();
+  const env = setup(t, { provider: 'google', missingProfile: true, beforeProviderCompletion: async () => {
+    started.resolve();
+    await release.promise;
+  } });
+  await env.providerSignIn.startProviderSignIn('google', 'http://localhost:3000', env.sessionStorage, null, 'nonprofit');
+  const pending = env.providerSignIn.finishProviderSignIn('new-account-code', env.sessionStorage);
+  await started.promise;
+  try {
+    assert.equal((await env.supabase.auth.getSession()).data.session, null);
+    assert.ok(!env.events.includes('SIGNED_IN'));
+  } finally {
+    release.resolve();
+    await pending;
+  }
+  assert.equal((await env.supabase.auth.getSession()).data.session.user.id, env.user.id);
+});
+
 test('a recovery link updates its own session without publishing a sign-in', async t => {
   const env = setup(t);
   const hash = `#type=recovery&access_token=${env.accessToken}&refresh_token=test-refresh-token`;

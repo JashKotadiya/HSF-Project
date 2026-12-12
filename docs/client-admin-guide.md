@@ -13,7 +13,7 @@ This guide separates tasks available on the website from tasks that require the 
 
 ## Add or remove a user
 
-People can create a volunteer or organization account from the sign-in page with **Sign up**. There is no website screen where HSF staff can create or remove someone else's account. For a mistaken, duplicate, or departing account, send the account email and the requested action to the designated technical administrator. Confirm whether the person's project, application, and message history must be retained before removal.
+People can create a volunteer or organization account from the sign-in page with **Sign up**. They can use an email and password or choose Google or Microsoft when enabled. There is no website screen where HSF staff can create or remove someone else's account. For a mistaken, duplicate, or departing account, send the account email and the requested action to the designated technical administrator. Confirm whether the person's project, application, and message history must be retained before removal.
 
 ## Update public content
 
@@ -25,7 +25,7 @@ The website has no general CSV or spreadsheet export button. An organization can
 
 ## Reset a password
 
-Ask the account holder to choose **Forgot password?** on the sign-in page. They can request a link and choose a new password themselves. They can also use **Sign in without a password (magic link)**. If they cannot access the email on their account or neither email arrives, refer them to the designated technical administrator. Never ask someone to share their password or email link.
+Ask the account holder to choose **Forgot password?** on the sign-in page. They can request a link and choose a new password themselves. They can also use **Sign in without a password (magic link)** or use Google or Microsoft when available. If they cannot access the email on their account or neither email arrives, refer them to the designated technical administrator. Never ask someone to share their password or email link.
 
 ## Routine checks
 

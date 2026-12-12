@@ -33,7 +33,7 @@ const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     persistSession: true,
     autoRefreshToken: true,
     // Recovery is handled by a separate client so a reset link cannot replace the active account.
-    detectSessionInUrl: (url, params) => url.pathname !== "/reset-password" &&
+    detectSessionInUrl: (url, params) => url.pathname !== "/reset-password" && url.pathname !== "/auth/provider" &&
       params.type !== "recovery" && Boolean(params.access_token || params.error_description),
     lock: authLock,
   },
@@ -49,6 +49,34 @@ export function createLoginClient() {
       autoRefreshToken: false,
       detectSessionInUrl: false,
       storageKey: `hsf-login-check-${++loginClientCount}`,
+    },
+  });
+}
+
+export function createProviderClient(storage: Storage) {
+  const storageKey = "hsf-provider-auth";
+  const verifierKey = `${storageKey}-code-verifier`;
+  const temporary = new Map<string, string>();
+
+  return createClient(supabaseUrl, supabaseAnonKey, {
+    auth: {
+      flowType: "pkce",
+      persistSession: true,
+      detectSessionInUrl: false,
+      autoRefreshToken: false,
+      storageKey,
+      // Only the proof for this browser tab needs to survive the provider redirect.
+      storage: {
+        getItem: key => key === verifierKey ? storage.getItem(key) : temporary.get(key) ?? null,
+        setItem: (key, value) => {
+          if (key === verifierKey) storage.setItem(key, value);
+          else temporary.set(key, value);
+        },
+        removeItem: key => {
+          if (key === verifierKey) storage.removeItem(key);
+          else temporary.delete(key);
+        },
+      },
     },
   });
 }

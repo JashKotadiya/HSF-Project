@@ -8,7 +8,7 @@ This page is for HSF and the next developer. The [GitHub repository](https://git
 
 The website usually talks directly to Supabase for sign-in, projects, applications, messages, and file uploads. The Python backend also has project endpoints. Email and AI help use separate services. The live hosting provider has not been chosen.
 
-Supabase Auth sends magic links and password reset links. The Gmail relay handles application notifications separately.
+Supabase Auth sends magic links and password reset links. It also handles sign-up and sign-in through Google and Microsoft once the hosting team sets up both providers. The Gmail relay handles application notifications separately. Provider setup is in the repository README.
 
 | Technology | What it does | Why it is here |
 | --- | --- | --- |

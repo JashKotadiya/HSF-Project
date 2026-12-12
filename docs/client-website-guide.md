@@ -34,6 +34,8 @@ Look under **Other sign-in options** for the choices below.
 
 **Sign in without a password.** Choose **Sign in without a password (magic link)**, enter the address on your account, and choose **Send magic link**. Open the one-time link in your email to go to your usual volunteer or organization pages.
 
+**Use Google or Microsoft.** If you already have an HSF account, choose **Sign in with Google** or **Sign in with Microsoft** and use your existing HSF email. If you’re new, choose **Sign up**, select Volunteer or Organization, and choose **Sign up with Google** or **Sign up with Microsoft**. These options work once the hosting team enables them.
+
 **Forgot your password?** Choose **Forgot password?**, enter the address on your account, and choose **Send reset link**. Open the email, enter your new password twice, and choose **Save new password**. Go back to sign-in to use it.
 
 Check spam if the email is missing. If the link has expired or was already used, request a new one. Both options require the sign-in update and email delivery setup before they are available on the hosted site.
