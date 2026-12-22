@@ -1,0 +1,67 @@
+diff --git a/backend/requirements.txt b/backend/requirements.txt
+new file mode 100644
+index 0000000..0562e0f
+--- /dev/null
++++ b/backend/requirements.txt
+@@ -0,0 +1,61 @@
++﻿annotated_doc==0.0.4
++annotated_types==0.7.0
++anyio==4.13.0
++cachetools==6.2.6
++certifi==2026.4.22
++cffi==2.0.0
++charset_normalizer==3.4.7
++click==8.3.3
++colorama==0.4.6
++cryptography==47.0.0
++deprecation==2.1.0
++fastapi==0.136.1
++fsspec==2026.4.0
++h11==0.16.0
++h2==4.3.0
++hpack==4.1.0
++httpcore==1.0.9
++httptools==0.7.1
++httpx==0.28.1
++hyperframe==6.1.0
++idna==3.13
++markdown_it_py==4.0.0
++mdurl==0.1.2
++mmh3==5.2.1
++multidict==6.7.1
++packaging==26.2
++pip==24.0
++postgrest==2.29.0
++propcache==0.4.1
++pycparser==3.0
++pydantic_core==2.46.3
++pydantic==2.13.3
++pygments==2.20.0
++pyiceberg==0.11.1
++pyjwt==2.12.1
++pyparsing==3.3.2
++pyroaring==1.1.0
++python_dateutil==2.9.0.post0
++python_dotenv==1.2.2
++pyyaml==6.0.3
++realtime==2.29.0
++requests==2.33.1
++rich==14.3.4
++setuptools==65.5.0
++six==1.17.0
++starlette==1.0.0
++storage3==2.29.0
++StrEnum==0.4.15
++strictyaml==1.7.3
++supabase_auth==2.29.0
++supabase_functions==2.29.0
++supabase==2.29.0
++tenacity==9.1.4
++typing_extensions==4.15.0
++typing_inspection==0.4.2
++urllib3==2.6.3
++uvicorn==0.46.0
++watchfiles==1.1.1
++websockets==15.0.1
++yarl==1.23.0
++zstandard==0.25.0
