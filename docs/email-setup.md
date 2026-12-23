@@ -14,6 +14,8 @@ The platform emails people when:
 
 The last three can be turned off with `DISABLED_EMAILS` (see the settings reference) if the daily limit becomes a problem. The first four are always sent.
 
+Platform messages and organization decisions can also send email through the [scheduled worker](#scheduled-message-and-organization-emails). Those deliveries use the same provider quota.
+
 Sending email "from" a domain of your own (such as `notifications@hsf.org`) requires owning that domain and adding DNS records to prove you may send from it. HSF has no domain, so emails go out through a **Gmail account** instead: a small Google Apps Script web app (the *relay*, `supabase/gmail-relay/Code.gs`) runs under that account and sends each email the Edge Functions ask it to. Google handles the sender verification, so this is free and needs no DNS.
 
 ```
@@ -186,6 +188,15 @@ From now on, emails go to the real owners and applicants. To undo, set `TEST_EMA
 4. Retire the team's test relay. Signed in as the test account, open the Apps Script project and choose **Deploy → Manage deployments → Archive**. Its URL stops working.
 
 ---
+
+## Scheduled message and organization emails
+
+1. Install the updated organization approval and conversation scripts, then run `supabase/notification_email_jobs.sql`. The queue is derived from saved messages and review decisions. It begins with events saved after installation.
+2. Set `HSF_NOTIFICATION_SITE_URL` to the hosted frontend HTTPS origin and store a unique `NOTIFICATION_EMAIL_WORKER_SECRET` of at least 32 bytes as a Supabase function secret. Configure the email provider above. For controlled checks, set `TEST_EMAIL_OVERRIDE` to a test inbox.
+3. Deploy `send-notification-emails`. Configure Supabase Cron or a trusted scheduler to POST to `/functions/v1/send-notification-emails` once a minute with the `x-notification-email-worker-secret` header. Keep the header value in Vault or the scheduler's secret store. The function uses its own secret check and accepts an empty body.
+4. Test with separate controlled accounts. Send a conversation message in each direction and check that the email reaches the other participant's private account address. Open the email link signed out, then confirm login returns to the exact conversation. Record an organization decision and check that its email opens the registration. Replies belong in the platform.
+
+Monitor `notification_email_jobs` and worker invocations. Confirmed failures retry up to six attempts, with delays increasing by five minutes per attempt. Jobs older than 48 hours are no longer sent. An uncertain provider result or a worker interruption after dispatch starts requires checking the provider's delivery history. Reset a dispatch marker only after the provider confirms the email was never sent. Message and decision records remain saved independently of email delivery.
 
 ## Settings reference
 

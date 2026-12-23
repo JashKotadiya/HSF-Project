@@ -5,7 +5,7 @@ After activation, a new organization can verify its email, sign in, and submit a
 ## Stage the release
 
 1. Use a controlled Supabase project first. Turn on email confirmation for email signups and use separate organizer, staff, and volunteer accounts. Confirm the final registration fields and support contact with HSF. The application currently requires an organization name, website or public reference, short description, organizer name, and verified work email.
-2. Apply `profiles_signup.sql`, `applications.sql`, and `nonprofit_settings.sql` before `organization_approval.sql`. Reapply `conversations.sql`, `application_history.sql`, `contact_email_preferences.sql`, and `project_outcomes.sql` for their approval checks. Deploy the updated `send-custom-email` function and frontend before activation.
+2. Apply `profiles_signup.sql`, `applications.sql`, and `nonprofit_settings.sql` before `organization_approval.sql`. Reapply `conversations.sql`, `application_history.sql`, `contact_email_preferences.sql`, and `project_outcomes.sql` for their approval checks. Deploy the updated `send-custom-email` function and frontend before activation. For the optional decision email, also apply `notification_email_jobs.sql` and follow the [email worker setup](email-setup.md#scheduled-message-and-organization-emails).
 3. The Supabase database owner designates the first review administrator using the administrator's Auth user UUID.
 
    ```sql
