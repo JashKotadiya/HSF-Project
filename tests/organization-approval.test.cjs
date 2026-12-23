@@ -51,10 +51,12 @@ async function fixture(t, preserveExisting = true) {
     GRANT SELECT ON public.posts TO anon;
   `);
   for (const script of ['profiles_signup.sql', 'nonprofit_settings.sql', 'applications.sql', 'organization_approval.sql',
-    'conversations.sql', 'application_history.sql', 'contact_email_preferences.sql', 'project_outcomes.sql']) {
+    'conversations.sql', 'application_history.sql', 'contact_email_preferences.sql', 'project_outcomes.sql',
+    'notification_email_jobs.sql']) {
     await db.exec(sql(script));
   }
   await db.exec(sql('organization_approval.sql'));
+  await db.exec(sql('notification_email_jobs.sql'));
 
   async function addAccount(account, email, role, verified = true) {
     await db.query('INSERT INTO auth.users (id, email, email_confirmed_at, raw_user_meta_data) VALUES ($1,$2,$3,$4)', [
@@ -144,6 +146,8 @@ test('registration, reviewer permissions, decisions and corrections use separate
   await as(db, organizer, async () => assert.equal((await status(db)).can_manage, true));
   await as(db, admin, () => manageReviewer(db, false));
   await as(db, reviewer, async () => assert.rejects(db.query('SELECT public.get_organization_request($1)', [organizer]), forbidden));
+  const jobs = await asRole(db, 'service_role', '', () => db.query('SELECT * FROM public.claim_notification_email_jobs()'));
+  assert.deepEqual(jobs.rows.map(({ recipient_id, decision_status }) => [recipient_id, decision_status]), [[organizer, 'approved']]);
 });
 
 test('the rollout preserves listings and restricts organization actions until approved', async (t) => {
@@ -182,6 +186,24 @@ test('the rollout preserves listings and restricts organization actions until ap
     assert.equal((await db.query("UPDATE public.applications SET status = 'approved' RETURNING id")).rows.length, 1);
     await messages();
     await messages();
+    await assert.rejects(db.query('SELECT * FROM public.claim_notification_email_jobs()'), forbidden);
+  });
+  await asRole(db, 'service_role', '', async () => {
+    const jobs = await db.query('SELECT * FROM public.claim_notification_email_jobs()');
+    const messages = jobs.rows.filter((job) => job.application_id);
+    assert.deepEqual(messages.map((job) => [job.application_id, job.recipient_id, job.project_title]), [[application, volunteer, 'Local tutoring']]);
+    const job = messages[0];
+    assert.equal((await db.query('SELECT public.start_notification_email($1,$2) AS started', [job.id, job.lease])).rows[0].started, true);
+    assert.equal((await db.query('SELECT public.start_notification_email($1,$2) AS started', [job.id, job.lease])).rows[0].started, false);
+    await db.query("SELECT public.finish_notification_email($1,$2,'retry')", [job.id, job.lease]);
+    assert.deepEqual((await db.query('SELECT * FROM public.claim_notification_email_jobs()')).rows, []);
+  });
+  await db.query("UPDATE public.notification_email_jobs SET available_at = now() - interval '1 minute' WHERE message_id IS NOT NULL");
+  await asRole(db, 'service_role', '', async () => {
+    const [{ id: jobId, lease }] = (await db.query('SELECT * FROM public.claim_notification_email_jobs()')).rows;
+    await db.query('SELECT public.start_notification_email($1,$2)', [jobId, lease]);
+    await db.query("SELECT public.finish_notification_email($1,$2,'uncertain')", [jobId, lease]);
+    assert.deepEqual((await db.query('SELECT * FROM public.claim_notification_email_jobs()')).rows, []);
   });
   assert.equal((await db.query('SELECT count(*)::int AS count FROM public.messages')).rows[0].count, 1);
 });

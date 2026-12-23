@@ -46,10 +46,11 @@ type Message = { to: string; subject: string; html: string; reply_to?: string };
 
 export class EmailNotSentError extends Error {}
 
-async function sendWithResend(message: Message) {
+async function sendWithResend(message: Message, signal?: AbortSignal) {
   if (!RESEND_API_KEY) throw new EmailNotSentError("RESEND_API_KEY is not set");
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
+    signal,
     headers: {
       Authorization: `Bearer ${RESEND_API_KEY}`,
       "Content-Type": "application/json",
@@ -63,7 +64,7 @@ async function sendWithResend(message: Message) {
   }
 }
 
-async function sendWithGmailRelay(message: Message) {
+async function sendWithGmailRelay(message: Message, signal?: AbortSignal) {
   if (!GMAIL_RELAY_URL || !GMAIL_RELAY_SECRET) {
     throw new EmailNotSentError("EMAIL_PROVIDER is gmail, but GMAIL_RELAY_URL or GMAIL_RELAY_SECRET is not set");
   }
@@ -71,6 +72,7 @@ async function sendWithGmailRelay(message: Message) {
   // follows), so success is only what the relay's JSON reply says.
   const res = await fetch(GMAIL_RELAY_URL, {
     method: "POST",
+    signal,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ secret: GMAIL_RELAY_SECRET, name: FROM_NAME, ...message }),
   });
@@ -98,7 +100,7 @@ const cleanSubject = (subject: string) => {
   return line.length > SUBJECT_MAX ? `${line.slice(0, SUBJECT_MAX - 1).trimEnd()}…` : line;
 };
 
-export async function sendEmail(to: string, subject: string, html: string, replyTo?: string) {
+export async function sendEmail(to: string, subject: string, html: string, replyTo?: string, signal?: AbortSignal) {
   const message: Message = {
     to: TEST_EMAIL_OVERRIDE ?? to,
     subject: cleanSubject(subject),
@@ -107,7 +109,7 @@ export async function sendEmail(to: string, subject: string, html: string, reply
       : html,
     ...(replyTo ? { reply_to: replyTo } : {}),
   };
-  if (PROVIDER === "gmail") return await sendWithGmailRelay(message);
-  if (PROVIDER === "resend") return await sendWithResend(message);
+  if (PROVIDER === "gmail") return await sendWithGmailRelay(message, signal);
+  if (PROVIDER === "resend") return await sendWithResend(message, signal);
   throw new EmailNotSentError(`Unknown EMAIL_PROVIDER "${PROVIDER}"; use "gmail" or "resend"`);
 }
