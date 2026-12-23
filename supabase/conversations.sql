@@ -163,7 +163,7 @@ as $$
     where a.id = p_application_id
       and (
         a.volunteer_id::text = auth.uid()::text
-        or p.user_id::text = auth.uid()::text
+        or (p.user_id::text = auth.uid()::text and public.organization_can_manage())
       )
   );
 $$;
@@ -248,7 +248,7 @@ begin
   where a.id = p_application_id
     and (
       a.volunteer_id::text = v_uid::text
-      or p.user_id::text = v_uid::text
+      or (p.user_id::text = v_uid::text and public.organization_can_manage())
     );
 
   if v_status is null then
@@ -366,7 +366,7 @@ as $$
     join public.applications a on a.id = c.application_id
     join public.posts p on p.id::text = a.project_id::text
     where a.volunteer_id::text = auth.uid()::text
-       or p.user_id::text = auth.uid()::text
+       or (p.user_id::text = auth.uid()::text and public.organization_can_manage())
   ),
   latest as (
     select distinct on (m.conversation_id)
@@ -528,7 +528,7 @@ begin
   where a.id = p_application_id
     and (
       a.volunteer_id::text = v_uid::text
-      or p.user_id::text = v_uid::text
+      or (p.user_id::text = v_uid::text and public.organization_can_manage())
     );
 
   if not found then

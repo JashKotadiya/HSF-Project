@@ -23,6 +23,9 @@ async function fixture(t) {
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
       SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
     $$;
+    CREATE FUNCTION public.organization_can_manage() RETURNS boolean LANGUAGE sql STABLE AS $$
+      SELECT auth.uid() IS NOT NULL
+    $$;
     CREATE TABLE public.profiles (
       id uuid PRIMARY KEY,
       role text,

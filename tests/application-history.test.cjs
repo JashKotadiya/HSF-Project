@@ -43,6 +43,9 @@ async function fixture(t, { seed = false, install = true } = {}) {
     CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$
       SELECT nullif(current_setting('request.jwt.claim.role', true), '')
     $$;
+    CREATE FUNCTION public.organization_can_manage() RETURNS boolean LANGUAGE sql STABLE AS $$
+      SELECT auth.uid() IS NOT NULL
+    $$;
     CREATE FUNCTION storage.foldername(name text) RETURNS text[] LANGUAGE sql IMMUTABLE AS $$
       SELECT string_to_array(name, '/')
     $$;
