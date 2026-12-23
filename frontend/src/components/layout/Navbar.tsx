@@ -2,11 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import supabase from "@/lib/supabase";
 import { AppRole, dashboardPathForRole } from "@/lib/roles";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { releasePushBeforeSignOut } from "@/lib/pushNotifications";
+import { getOrganizationReviewPermissions } from "@/lib/organizationApproval";
 
 /** Each role only sees its own area: volunteers find and track projects, nonprofits manage theirs. */
 const NAV_LINKS: Record<AppRole, { href: string; label: string }[]> = {
@@ -20,6 +22,7 @@ const NAV_LINKS: Record<AppRole, { href: string; label: string }[]> = {
   nonprofit: [
     { href: "/nonprofit/dashboard", label: "My Projects" },
     { href: "/nonprofit/dashboard/applicants", label: "Applicants" },
+    { href: "/nonprofit/registration", label: "Registration" },
     { href: "/nonprofit/settings", label: "Settings" },
     { href: "/messages", label: "Messages" },
     { href: "/help", label: "Help" },
@@ -40,6 +43,19 @@ export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { loading, user, role } = useAuth();
+  const accountId = user?.id;
+  const [reviewerAccount, setReviewerAccount] = useState<string>();
+
+  useEffect(() => {
+    if (!accountId) return;
+    let cancelled = false;
+    getOrganizationReviewPermissions().then(({ reviewer }) => {
+      if (!cancelled) setReviewerAccount(reviewer ? accountId : undefined);
+    }, () => {
+      if (!cancelled) setReviewerAccount(undefined);
+    });
+    return () => { cancelled = true; };
+  }, [accountId, pathname]);
 
   const handleSignOut = async () => {
     // Revoke this device's message notifications while the session can still do it.
@@ -49,9 +65,11 @@ export default function Navbar() {
   };
 
   const roleLinks = user && role ? NAV_LINKS[role] : [];
-  const links = user?.app_metadata?.hsf_impact_admin === true
-    ? [...roleLinks, { href: "/impact", label: "HSF Impact" }]
-    : roleLinks;
+  const links = [
+    ...roleLinks,
+    ...(user?.app_metadata?.hsf_impact_admin === true ? [{ href: "/impact", label: "HSF Impact" }] : []),
+    ...(accountId && reviewerAccount === accountId ? [{ href: "/staff/organization-review", label: "Organization Review" }] : []),
+  ];
   const homeHref = user && role ? dashboardPathForRole(role) : "/";
   const currentHref = activeHref(pathname, links);
 

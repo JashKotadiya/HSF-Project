@@ -58,9 +58,12 @@ The scripts in `supabase/` extend that existing schema:
 
 - [profiles_signup.sql](supabase/profiles_signup.sql) configures profile access policies and creates profiles when users sign up.
 - [applications.sql](supabase/applications.sql) configures application fields, access policies, and the private `resumes` storage bucket.
-- [conversations.sql](supabase/conversations.sql) configures per-application messaging tables, access policies, and RPCs for listing, sending, and marking messages read.
 - [nonprofit_settings.sql](supabase/nonprofit_settings.sql) adds organization profile fields and blocks volunteers from editing them.
+- [organization_approval.sql](supabase/organization_approval.sql) installs organization registration, staff review, and approval access checks. Run it before the conversation, application history, and contact email scripts. See [organization approval rollout](docs/organization-approval.md) before enabling review.
+- [conversations.sql](supabase/conversations.sql) configures per-application messaging tables, access policies, and RPCs for listing, sending, and marking messages read.
+- [application_history.sql](supabase/application_history.sql) records application milestones and exposes the timeline to participants.
 - [contact_email_preferences.sql](supabase/contact_email_preferences.sql) adds optional contact email sharing for volunteers and nonprofits.
+- [project_outcomes.sql](supabase/project_outcomes.sql) records completed project feedback and provides staff outcome totals.
 - [email_deliveries.sql](supabase/email_deliveries.sql) tracks each automatic notification. Confirmed failures can retry, and unconfirmed sends are held for review. Rerun it before deploying the updated `send-match-emails` and `send-status-email` functions. See [email setup](docs/email-setup.md) for the rollout steps.
 - [contact_sharing_cleanup.sql](supabase/contact_sharing_cleanup.sql) clears `applications.applicant_email` after status emails deliver to account addresses. Run it only after the updated edge functions are deployed.
 - [volunteer_profiles.sql](supabase/volunteer_profiles.sql) adds editable profile details and resume policies.

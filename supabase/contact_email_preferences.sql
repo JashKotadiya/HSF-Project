@@ -88,7 +88,7 @@ as $$
     and a.status in ('pending', 'approved')
     and (
       a.volunteer_id = (select auth.uid())
-      or p.user_id = (select auth.uid())
+      or (p.user_id = (select auth.uid()) and (select public.organization_can_manage()))
     )
   limit 1;
 $$;

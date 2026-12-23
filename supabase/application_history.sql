@@ -171,7 +171,10 @@ begin
     from public.applications a
     left join public.posts p on p.id::text = a.project_id::text
     where a.id = target_id
-      and (a.volunteer_id::text = caller::text or p.user_id::text = caller::text)
+      and (
+        a.volunteer_id::text = caller::text
+        or (p.user_id::text = caller::text and public.organization_can_manage())
+      )
   ) then
     raise exception 'Application history unavailable' using errcode = '42501';
   end if;
