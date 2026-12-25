@@ -9,6 +9,7 @@ async function open(t, respond) {
   const ui = mount(t, 'app/impact/page.tsx', {
     auth,
     fetch: request => {
+      if (request.url.pathname.endsWith('/rpc/get_completed_consultations')) return json(0);
       if (request.url.pathname.endsWith('/rpc/get_project_outcome_metrics')) return respond();
       throw new Error(`Unexpected request ${request.method} ${request.url}`);
     },
@@ -17,6 +18,34 @@ async function open(t, respond) {
   return ui;
 }
 const figures = ui => ui.all(node => node.type === 'dd').map(node => ui.text(node).trim());
+
+test('staff record a consultation separately and a failed correction does not report success', async t => {
+  const ui = mount(t, 'app/impact/page.tsx', {
+    auth,
+    fetch: ({ url, body }) => {
+      if (url.pathname.endsWith('/get_project_outcome_metrics')) return counts(1, 1, 1);
+      if (url.pathname.endsWith('/get_completed_consultations')) return json(0);
+      if (url.pathname.endsWith('/save_consultation') && body.p_reference === 'HSF-42' && body.p_completed) return json(1);
+      return json({ code: '42501' }, 403);
+    },
+  });
+  await ui.settle();
+  const record = async status => {
+    ui.find(n => n.type === 'input').props.onChange({ target: { value: 'hsf-42' } });
+    ui.find(n => n.type === 'select').props.onChange({ target: { value: status } });
+    ui.render();
+    await ui.find(n => n.type === 'form').props.onSubmit({ preventDefault() {} });
+    await ui.settle();
+  };
+  assert.match(ui.text(), /Completed consultations\s+0/);
+  await record('completed');
+  assert.match(ui.text(), /Completed consultations\s+1/);
+  assert.match(ui.text(), /Saved HSF-42 as completed/);
+  await record('incomplete');
+  assert.match(ui.text(), /Could not confirm/);
+  assert.doesNotMatch(ui.text(), /Saved HSF-42/);
+  assert.deepEqual(figures(ui), ['1', '1 of 1', '0']);
+});
 
 // Worked examples from docs/value-received-metric.md.
 for (const [name, data, expected] of [
