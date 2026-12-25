@@ -19,6 +19,17 @@ test('Google sign-in completes with the browser verifier and preserves a local r
   assert.equal((await env.supabase.auth.getSession()).data.session.user.id, env.user.id);
 });
 
+test('cancelling Google clears the proof, signup role and return path before retry', async t => {
+  const env = setup(t);
+  await env.providerSignIn.startProviderSignIn('google', 'http://localhost:3000', env.sessionStorage, '/projects', 'nonprofit');
+  assert.ok(env.sessionStorage.getItem('hsf-provider-auth-code-verifier'));
+  await assert.rejects(env.providerSignIn.finishProviderSignIn(null, env.sessionStorage), /Missing provider/);
+  for (const key of ['hsf-provider-auth-code-verifier', 'hsf-provider-signup-role', 'hsf-provider-return-path']) {
+    assert.equal(env.sessionStorage.getItem(key), null);
+  }
+  assert.equal((await env.supabase.auth.getSession()).data.session, null);
+});
+
 test('a rejected provider callback leaves the existing login untouched', async t => {
   const env = setup(t, { badProviderCode: true });
   await env.signInWithRole(env.user.email, 'test-password', 'volunteer');

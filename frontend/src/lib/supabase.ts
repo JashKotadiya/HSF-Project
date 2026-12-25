@@ -7,6 +7,23 @@ const supabaseAnonKey =
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNzY2dxYmZ1dWRhZmhrZ2F1dGVxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ4MTExOTYsImV4cCI6MjA5MDM4NzE5Nn0.lm5mRUgTi1K1LOBo_yyqkwHBbM3knlA8uwgv0RfnqXQ";
 
+/** Only request public Auth settings. No user session or provider secrets are needed. */
+export async function getProviderAvailability(signal: AbortSignal) {
+  const response = await fetch(new URL("/auth/v1/settings", supabaseUrl), {
+    headers: { apikey: supabaseAnonKey },
+    cache: "no-store",
+    signal,
+  });
+  if (!response.ok) throw new Error("Could not load sign-in options.");
+  const { external } = await response.json();
+  if (typeof external?.google !== "boolean") {
+    throw new Error("Missing provider settings.");
+  }
+  return {
+    google: external.google && process.env.NEXT_PUBLIC_AUTH_GOOGLE_ENABLED !== "false",
+  };
+}
+
 /**
  * GoTrue uses the Web Locks API by default. React Strict Mode double-mounts
  * plus Navbar + home both touching auth on load can leave locks orphaned and
@@ -53,9 +70,11 @@ export function createLoginClient() {
   });
 }
 
+const storageKey = "hsf-provider-auth";
+export const providerVerifierKey = `${storageKey}-code-verifier`;
+
 export function createProviderClient(storage: Storage) {
-  const storageKey = "hsf-provider-auth";
-  const verifierKey = `${storageKey}-code-verifier`;
+  const verifierKey = providerVerifierKey;
   const temporary = new Map<string, string>();
 
   return createClient(supabaseUrl, supabaseAnonKey, {

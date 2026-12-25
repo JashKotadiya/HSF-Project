@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import supabase from "@/lib/supabase";
+import supabase, { getProviderAvailability } from "@/lib/supabase";
 import { dashboardPathForRole } from "@/lib/roles";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { signInWithRole } from "@/lib/signInWithRole";
@@ -40,7 +40,25 @@ export default function AuthPortal() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const emailForm = authMode === "magic" || authMode === "recovery" ? emailForms[authMode] : null;
-  const providersAwaitingSetup = signInProviders.filter(provider => !provider.enabled).map(provider => provider.label);
+  const [availability, setAvailability] = useState<Awaited<ReturnType<typeof getProviderAvailability>> | null>();
+  const providers = signInProviders.map(provider => ({ ...provider, enabled: availability?.[provider.id] === true }));
+  const providersAwaitingSetup = providers.filter(provider => !provider.enabled).map(provider => provider.label);
+
+  useEffect(() => {
+    if (authLoading || user) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 8000);
+    let active = true;
+    void getProviderAvailability(controller.signal).then(
+      result => { if (active) setAvailability(result); },
+      () => { if (active) setAvailability(null); },
+    ).finally(() => window.clearTimeout(timer));
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [authLoading, user]);
 
   function changeMode(mode: Mode) {
     setAuthMode(mode);
@@ -71,7 +89,7 @@ export default function AuthPortal() {
     return () => window.clearTimeout(timer);
   }, [returnPath]);
 
-  async function handleProviderSignIn(provider: (typeof signInProviders)[number]) {
+  async function handleProviderSignIn(provider: (typeof providers)[number]) {
     if (loading || !provider.enabled) return;
     setError(null);
     setMessage(null);
@@ -135,8 +153,8 @@ export default function AuthPortal() {
 
   const providerOptions = (
     <>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {signInProviders.map(provider => (
+      <div className="grid gap-2">
+        {providers.map(provider => (
           <button
             key={provider.id}
             type="button"
@@ -150,8 +168,10 @@ export default function AuthPortal() {
         ))}
       </div>
       {providersAwaitingSetup.length > 0 && (
-        <p id="provider-setup-status" className="text-xs leading-relaxed text-[#536273]">
-          {`${providersAwaitingSetup.join(" and ")} ${authMode === "signup" ? "sign-up" : "sign-in"} will be available after setup.`}
+        <p id="provider-setup-status" role="status" className="text-xs leading-relaxed text-[#536273]">
+          {availability === undefined ? "Checking sign-in options…"
+            : availability === null ? "Couldn’t check Google sign-in. Refresh the page or use email."
+            : `${providersAwaitingSetup.join(" and ")} ${authMode === "signup" ? "sign-up" : "sign-in"} will be available after setup.`}
         </p>
       )}
     </>

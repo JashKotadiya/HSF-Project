@@ -41,6 +41,10 @@ export function setup(t, settings = {}) {
     const url = new URL(input);
     const request = { path: url.pathname, method: init.method || 'GET', search: url.searchParams, body: init.body ? JSON.parse(init.body) : null, headers: new Headers(init.headers) };
     requests.push(request);
+    if (url.pathname === '/auth/v1/settings') {
+      if (settings.settingsError) return json({ message: 'Unavailable' }, 503);
+      return json({ external: { google: settings.googleEnabled ?? false, azure: settings.microsoftEnabled } });
+    }
     if (url.pathname === '/auth/v1/token') {
       if (settings.badProviderCode && url.searchParams.get('grant_type') === 'pkce') {
         return json({ code: 'invalid_grant', message: 'Invalid authorization code' }, 400);
@@ -100,12 +104,11 @@ export function setup(t, settings = {}) {
     }).outputText;
     const exported = {};
     vm.runInNewContext(compiled, {
-      exports: exported, Error, Date, URL, URLSearchParams,
+      exports: exported, Error, Date, URL, URLSearchParams, fetch, AbortController,
       process: { env: {
         NEXT_PUBLIC_SUPABASE_URL: 'https://database.example.test',
         NEXT_PUBLIC_SUPABASE_ANON_KEY: 'test-anon-key',
-        NEXT_PUBLIC_AUTH_GOOGLE_ENABLED: settings.googleEnabled ? 'true' : 'false',
-        NEXT_PUBLIC_AUTH_MICROSOFT_ENABLED: settings.microsoftEnabled ? 'true' : 'false',
+        NEXT_PUBLIC_AUTH_GOOGLE_ENABLED: settings.googleFlag,
       } },
       window: {
         location: { origin: 'http://localhost:3000', search: '', hash: '', assign: url => providerRedirects.push(url) },

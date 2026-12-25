@@ -1,16 +1,21 @@
-import supabase, { createProviderClient } from "@/lib/supabase";
+import supabase, { createProviderClient, providerVerifierKey } from "@/lib/supabase";
 import { loginPathFor, safeReturnPath } from "@/lib/returnPath";
 import { completeProviderSignup, isProviderAccount } from "@/lib/providerAccount";
 import type { AppRole } from "@/lib/roles";
 
 export const signInProviders = [
-  { id: "google", label: "Google", enabled: process.env.NEXT_PUBLIC_AUTH_GOOGLE_ENABLED === "true" },
-  { id: "azure", label: "Microsoft", enabled: process.env.NEXT_PUBLIC_AUTH_MICROSOFT_ENABLED === "true" },
+  { id: "google", label: "Google" },
 ] as const;
 
 type Provider = (typeof signInProviders)[number]["id"];
 const returnPathKey = "hsf-provider-return-path";
 const signupRoleKey = "hsf-provider-signup-role";
+
+function clearProviderAttempt(storage: Storage) {
+  storage.removeItem(returnPathKey);
+  storage.removeItem(signupRoleKey);
+  storage.removeItem(providerVerifierKey);
+}
 
 export async function startProviderSignIn(provider: Provider, origin: string, storage: Storage, next: string | null, signupRole?: AppRole) {
   const client = createProviderClient(storage);
@@ -26,11 +31,13 @@ export async function startProviderSignIn(provider: Provider, origin: string, st
       options: {
         redirectTo: new URL("/auth/provider", origin).href,
         skipBrowserRedirect: true,
-        ...(provider === "azure" ? { scopes: "email" } : {}),
       },
     });
     if (error || !data.url) throw new Error("Couldn’t start provider sign-in.");
     return data.url;
+  } catch (error) {
+    clearProviderAttempt(storage);
+    throw error;
   } finally {
     await client.auth.stopAutoRefresh();
   }
@@ -39,9 +46,10 @@ export async function startProviderSignIn(provider: Provider, origin: string, st
 export async function finishProviderSignIn(code: string | null, storage: Storage) {
   const next = storage.getItem(returnPathKey);
   const signupRole = storage.getItem(signupRoleKey);
-  storage.removeItem(returnPathKey);
-  storage.removeItem(signupRoleKey);
-  if (!code) throw new Error("Missing provider sign-in code.");
+  if (!code) {
+    clearProviderAttempt(storage);
+    throw new Error("Missing provider sign-in code.");
+  }
 
   const client = createProviderClient(storage);
   try {
@@ -57,6 +65,7 @@ export async function finishProviderSignIn(code: string | null, storage: Storage
     if (sessionError || !active.session) throw new Error("Couldn’t open an HSF session.");
     return loginPathFor(next);
   } finally {
+    clearProviderAttempt(storage);
     await client.auth.stopAutoRefresh();
   }
 }

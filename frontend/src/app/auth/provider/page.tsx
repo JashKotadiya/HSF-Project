@@ -31,7 +31,7 @@ export default function ProviderCallbackPage() {
         <h1 className="hsf-heading mb-4 text-3xl font-semibold text-[#092130]">{failed ? "Couldn’t sign in" : "Signing in to HSF"}</h1>
         {failed ? (
           <>
-            <p role="alert">Try again with Google or Microsoft. If you already use HSF, choose the account with your HSF email address.</p>
+            <p role="alert">Try again with Google. If you already use HSF, choose the account with your HSF email address.</p>
             <Link href="/" className="hsf-link mt-6 inline-block">Back to sign-in</Link>
           </>
         ) : <p role="status">Finishing your sign-in…</p>}
