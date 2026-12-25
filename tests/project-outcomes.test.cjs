@@ -9,6 +9,7 @@ const organization = '00000000-0000-4000-8000-000000000001';
 const other = '00000000-0000-4000-8000-000000000002';
 const staff = '00000000-0000-4000-8000-000000000003';
 const forbidden = { code: '42501' };
+const consultations = fs.readFileSync(path.join(__dirname, '../supabase/consultations.sql'), 'utf8');
 
 async function fixture(t, projectIdType = 'bigint') {
   const db = new PGlite();
@@ -51,6 +52,37 @@ const read = (db, user, project) => asUser(db, user, async () => {
 const report = (db, user) => asUser(db, user, async () => {
   const { rows } = await db.query('select * from public.get_project_outcome_metrics()');
   return Object.values(rows[0]).map(Number);
+});
+
+test('consultations count once per completed session, separately from completed projects', async t => {
+  const db = await fixture(t);
+  await db.exec(consultations);
+  const total = user => asUser(db, user, async () => Number((await db.query(
+    'select public.get_completed_consultations() as n')).rows[0].n));
+  const record = (user, ref, done) => asUser(db, user, async () => Number((await db.query(
+    'select public.save_consultation($1, $2) as n', [ref, done])).rows[0].n));
+
+  assert.equal(await total(staff), 0);
+  for (const user of [null, organization, other]) {
+    await assert.rejects(total(user), forbidden);
+    await assert.rejects(record(user, 'HSF-1', true), forbidden);
+  }
+  await assert.rejects(asUser(db, staff, () => db.query('select * from public.hsf_consultations')), forbidden);
+  for (const ref of [null, '', 'name@example.test', 'HSF-01']) {
+    await assert.rejects(record(staff, ref, true), { code: '22023' });
+  }
+  assert.equal(await record(staff, 'HSF-1', false), 0);
+  assert.equal(await record(staff, 'HSF-1', true), 1);
+  assert.equal(await record(staff, ' hsf-1 ', true), 1);
+  assert.equal(await record(staff, 'HSF-2', true), 2);
+  assert.equal(await record(staff, 'HSF-2', false), 1);
+  await db.query("insert into public.posts values (1, $1, 'Closed')", [organization]);
+  await db.exec(consultations);
+  assert.equal(await total(staff), 1);
+  assert.deepEqual(await report(db, staff), [1, 0, 0]);
+  await db.query("update auth.users set raw_app_meta_data = '{}' where id = $1", [staff]);
+  await assert.rejects(record(staff, 'HSF-1', false), forbidden);
+  await assert.rejects(total(staff), forbidden);
 });
 
 test('reports distinguish no data, unanswered projects, yes, and no', async t => {

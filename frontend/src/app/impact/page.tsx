@@ -6,6 +6,7 @@ import PageHeader from "@/components/layout/PageHeader";
 import CardSurface from "@/components/ui/CardSurface";
 import { useAuth } from "@/components/auth/AuthProvider";
 import supabase from "@/lib/supabase";
+import ConsultationReport from "@/app/impact/ConsultationReport";
 
 type Counts = { completed_projects: number; responses_received: number; useful_outcomes: number };
 type Result = { kind: "loading" | "error" | "denied" } | { kind: "ready"; counts: Counts };
@@ -14,7 +15,7 @@ export default function ImpactPage() {
   const { user, loading } = useAuth();
   return (
     <main className="hsf-page">
-      <PageHeader title="HSF Impact" subtitle="What organizations report receiving from completed projects." />
+      <PageHeader title="HSF Impact" subtitle="Project outcomes and consultations recorded by HSF." />
       <div className="mx-auto max-w-5xl px-6 py-10">
         {loading ? <p role="status">Checking your account...</p> : user ? (
           <ProjectOutcomes key={user.id} />
@@ -100,6 +101,7 @@ function ProjectOutcomes() {
       <p className="text-sm text-[#5B6B7C]">
         Each completed project counts once. Organizations self-report whether they received something useful. Unanswered projects have an unknown outcome.
       </p>
+      <ConsultationReport />
     </section>
   );
 }
