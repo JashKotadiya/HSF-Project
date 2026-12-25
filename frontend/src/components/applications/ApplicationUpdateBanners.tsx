@@ -55,8 +55,14 @@ function Updates({ storageKey }: { storageKey: string }) {
       if (event.key !== storageKey || !event.newValue) return;
       const shared = readFeed(storageKey);
       if (shared) {
+        const previous = feed.current;
         feed.current = shared;
         setUpdates(shared.pending);
+        // A different tab may have advanced our cursor before we can poll.
+        // Refresh the timeline for new events, but not for dismissals.
+        if (previous && shared.seen.some(id => !previous.seen.includes(id))) {
+          window.dispatchEvent(new Event(APPLICATION_STATUS_UPDATED));
+        }
       }
     }
 
