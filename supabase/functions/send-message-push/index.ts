@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import webPush from "npm:web-push@4.0.0";
+import * as webPush from "npm:web-push@4.0.0";
 import { timingSafeEqual } from "node:crypto";
 import { messagePushWorker } from "./worker.ts";
 
@@ -15,6 +15,11 @@ const vapidDetails = {
 const encoder = new TextEncoder();
 const expected = encoder.encode(workerSecret);
 
+function checkConfiguration() {
+  if (expected.length < 32) throw new Error("Configure the push worker secret");
+  webPush.setVapidDetails(vapidDetails.subject, vapidDetails.publicKey, vapidDetails.privateKey);
+}
+
 const handler = messagePushWorker({
   authenticate: async secret => {
     const supplied = encoder.encode(secret);
@@ -22,7 +27,7 @@ const handler = messagePushWorker({
   },
   claim: async () => {
     // Check the deployment configuration before consuming any attempts.
-    webPush.setVapidDetails(vapidDetails.subject, vapidDetails.publicKey, vapidDetails.privateKey);
+    checkConfiguration();
     const { data, error } = await client.rpc("claim_message_push_deliveries");
     if (error) throw error;
     return data;
@@ -47,4 +52,17 @@ const handler = messagePushWorker({
   },
 });
 
-Deno.serve(handler);
+Deno.serve((request) => {
+  // A fresh frontend checkout can subscribe with the deployed worker's public
+  // key. This read never touches the queue or returns signing credentials.
+  if (request.method === "GET" && new URL(request.url).pathname.endsWith("/send-message-push/public-key")) {
+    const headers = { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" };
+    try {
+      checkConfiguration();
+      return Response.json({ publicKey: vapidDetails.publicKey }, { headers });
+    } catch {
+      return new Response("Push is unavailable", { status: 503, headers });
+    }
+  }
+  return handler(request);
+});

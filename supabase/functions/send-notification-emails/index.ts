@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { timingSafeEqual } from "node:crypto";
-import { EmailNotSentError, esc, sendEmail } from "../_shared/email.ts";
+import { emailProviderConfigured, EmailNotSentError, esc, sendEmail } from "../_shared/email.ts";
 
 const client = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -32,7 +32,8 @@ async function deliver(job: EmailJob, origin: string): Promise<Outcome | null> {
   const subject = job.application_id ? "New message on Human Service Forum" : "Your HSF organization registration";
   const html = job.application_id
     ? `<p>You have a new message about <strong>${esc(job.project_title || "your project")}</strong>.</p>
-       <p><a href="${link}">Open the conversation</a> to read the message and reply on HSF.</p>`
+       <p><a href="${link}">Open the conversation</a> to read the message and reply on HSF.</p>
+       <p>Replies to this email won’t appear in your conversation.</p>`
     : `<p>HSF has reviewed your organization registration. The result is <strong>${esc(job.decision_status ?? "")}</strong>.</p>
        <p><a href="${link}">Sign in to view your registration and any next steps</a>.</p>`;
 
@@ -57,10 +58,15 @@ Deno.serve(async (request) => {
     return new Response("Unauthorized", { status: 401 });
   }
 
+  if (!emailProviderConfigured()) return new Response("Configure notification email delivery", { status: 503 });
   const configuredUrl = Deno.env.get("HSF_NOTIFICATION_SITE_URL") ?? "";
   if (!URL.canParse(configuredUrl)) return new Response("Configure the HTTPS website origin", { status: 503 });
   const url = new URL(configuredUrl);
-  if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
+  // Local links are only useful in a controlled test inbox, never in a live notification.
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  const testInbox = Deno.env.get("TEST_EMAIL_OVERRIDE")?.trim();
+  const validOrigin = local ? Boolean(testInbox) && ["http:", "https:"].includes(url.protocol) : url.protocol === "https:";
+  if (!validOrigin || url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
     return new Response("Configure the HTTPS website origin", { status: 503 });
   }
 
@@ -79,6 +85,8 @@ Deno.serve(async (request) => {
     const errors = outcomes.filter((result) => result.status === "rejected").length;
     return Response.json({
       sent: outcomes.filter((result) => result.status === "fulfilled" && result.value === "sent").length,
+      retry: outcomes.filter((result) => result.status === "fulfilled" && result.value === "retry").length,
+      skipped: outcomes.filter((result) => result.status === "fulfilled" && result.value === "skipped").length,
       uncertain: outcomes.filter((result) => result.status === "fulfilled" && result.value === "uncertain").length,
       errors,
     }, { status: errors ? 500 : 200 });

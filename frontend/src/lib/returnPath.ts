@@ -8,7 +8,7 @@ export function safeReturnPath(value: string | null | undefined): string | null 
   if (!value || !value.startsWith("/")) return null;
   try {
     const url = new URL(value, BASE);
-    if (url.origin !== BASE || url.pathname === "/") return null;
+    if (url.origin !== BASE || url.pathname === "/" || url.pathname.startsWith("//")) return null;
     return url.pathname + url.search + url.hash;
   } catch {
     return null;

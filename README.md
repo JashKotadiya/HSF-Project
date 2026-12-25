@@ -61,6 +61,7 @@ The scripts in `supabase/` extend that existing schema:
 - [nonprofit_settings.sql](supabase/nonprofit_settings.sql) adds organization profile fields and blocks volunteers from editing them.
 - [organization_approval.sql](supabase/organization_approval.sql) installs organization registration, staff review, and approval access checks. Run it before the conversation, application history, and contact email scripts. See [organization approval rollout](docs/organization-approval.md) before enabling review.
 - [conversations.sql](supabase/conversations.sql) configures per-application messaging tables, access policies, and RPCs for listing, sending, and marking messages read.
+- [message_push.sql](supabase/message_push.sql) queues private alerts for opted-in devices. Run it after the organization approval and conversation scripts. See [push setup](docs/message-push.md).
 - [application_history.sql](supabase/application_history.sql) records application milestones and exposes the timeline to participants.
 - [contact_email_preferences.sql](supabase/contact_email_preferences.sql) adds optional contact email sharing for volunteers and nonprofits.
 - [project_outcomes.sql](supabase/project_outcomes.sql) records completed project feedback and provides staff outcome totals.

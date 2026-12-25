@@ -98,6 +98,47 @@ const manageReviewer = (db, enabled) => db.query('SELECT public.set_organization
 const seedProject = (db, owner) => db.query('INSERT INTO public.posts VALUES ($1,$2,$3,$4,$5)',
   [project, owner, 'Active', 'Local tutoring', 'Community Center']);
 
+test('the same saved message reaches only the other participant by email and push, subject to current access', async t => {
+  const db = await fixture(t);
+  await db.exec(sql('message_push.sql'));
+  await seedProject(db, legacy);
+  await db.query("INSERT INTO public.applications (id, project_id, volunteer_id, status) VALUES ($1,$2,$3,'pending')",
+    [application, project, volunteer]);
+  const devices = new Map();
+  for (const account of [legacy, volunteer, reviewer]) {
+    const { rows } = await as(db, account, () => db.query(
+      'SELECT public.register_message_push_subscription($1,$2,$3) AS id',
+      ['https://fcm.googleapis.com/fcm/send/' + account, 'B' + 'a'.repeat(86), 'b'.repeat(22)]));
+    devices.set(account, rows[0].id);
+  }
+  const send = (account, token) => as(db, account, () => db.query(
+    'SELECT * FROM public.send_application_message($1,$2,$3)', [application, 'Private message', token]));
+  const claim = () => asRole(db, 'service_role', '', async () => ({
+    email: (await db.query('SELECT * FROM public.claim_notification_email_jobs()')).rows,
+    push: (await db.query('SELECT * FROM public.claim_message_push_deliveries()')).rows,
+  }));
+  await send(volunteer, clientMessage);
+  await send(volunteer, clientMessage);
+  await db.query('DELETE FROM public.organization_legacy_access WHERE user_id=$1', [legacy]);
+  assert.deepEqual(await claim(), { email: [], push: [] });
+  await db.query('INSERT INTO public.organization_legacy_access (user_id) VALUES ($1)', [legacy]);
+  const first = await claim();
+  assert.deepEqual(first.email.map(j => j.recipient_id), [legacy]);
+  assert.deepEqual(first.push.map(j => j.subscription_id), [devices.get(legacy)]);
+  assert.equal(first.push[0].application_id, application);
+  assert.equal(first.email[0].application_id, application);
+  await db.query('DELETE FROM public.organization_legacy_access WHERE user_id=$1', [legacy]);
+  const [job] = first.email;
+  assert.equal((await db.query('SELECT public.start_notification_email($1,$2) AS ok', [job.id, job.lease])).rows[0].ok, false);
+  await db.query('INSERT INTO public.organization_legacy_access (user_id) VALUES ($1)', [legacy]);
+  await send(legacy, id(103));
+  const second = await claim();
+  assert.deepEqual(second.email.map(j => j.recipient_id), [volunteer]);
+  assert.deepEqual(second.push.map(j => j.subscription_id), [devices.get(volunteer)]);
+  assert.deepEqual(await claim(), { email: [], push: [] });
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM public.messages')).rows[0].n, 2);
+});
+
 test('registration, reviewer permissions, decisions and corrections use separate accounts', async (t) => {
   const db = await fixture(t);
   await as(db, legacy, async () => assert.equal((await status(db)).can_manage, true));

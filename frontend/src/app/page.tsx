@@ -80,7 +80,7 @@ export default function AuthPortal() {
 
     try {
       if (authMode === "magic" || authMode === "recovery") {
-        setMessage(await requestEmailLink(authMode, email, window.location.origin));
+        setMessage(await requestEmailLink(authMode, email, window.location.origin, returnPath));
         setLoading(false);
       } else if (authMode === "signup") {
         const { data, error: signUpError } = await supabase.auth.signUp({
