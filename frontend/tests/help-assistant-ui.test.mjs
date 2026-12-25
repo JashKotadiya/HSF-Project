@@ -127,6 +127,37 @@ test('asking sends only the trimmed question and shows the answer with its relat
 
 // ---- Simple questions are answered from the guide, without the AI ----------------------------------
 
+for (const auth of [volunteer, nonprofit]) {
+  test(`every visible FAQ for ${auth.role} has an answer without an API request`, async t => {
+    const faq = mount(t, 'components/help/HelpFaq.tsx', { auth });
+    await faq.settle();
+    const ui = await setup(t, { auth });
+    const audience = auth.role === 'volunteer' ? 'For volunteers' : 'For organizations';
+    const checked = new Set();
+    let group;
+    for (const node of faq.all(n => n.type === 'h3' || n.type === 'summary')) {
+      if (node.type === 'h3') {
+        group = faq.text(node);
+      } else if (group === audience || group === 'For everyone') {
+        await ask(ui, faq.text(node));
+        assert.equal(ui.requests.length, 0, faq.text(node));
+        assert.ok(ui.button('Ask the AI instead'));
+        checked.add(group);
+      }
+    }
+    assert.deepEqual(checked, new Set([audience, 'For everyone']));
+  });
+}
+
+test('password recovery explains how to reach sign-in without sending the user back to Help', async t => {
+  const ui = await setup(t);
+  await ask(ui, 'How do I reset my password?');
+  assert.match(ui.text(), /Sign Out.*Forgot password.*Send reset link/);
+  assert.doesNotMatch(ui.text(), /Related pages|Where to go next/);
+  assert.ok(ui.button('Ask the AI instead'));
+  assert.equal(ui.requests.length, 0);
+});
+
 test('a simple question is answered at once from the guide, without sending anything', async t => {
   const ui = await setup(t);
   await ask(ui, 'where is the project page');

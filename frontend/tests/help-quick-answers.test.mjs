@@ -40,6 +40,15 @@ const SIMPLE = {
     ['how can i contact an organization', /New message/, ['/messages']],
     ['How do I share my contact email?', /off by default/, ['/volunteer/profile']],
     ['Where is the tutorial?', /Tour & help/, ['/help/tutorial']],
+    ['How can I find projects that match my interests?', /Use my interests/, ['/projects', '/volunteer/profile']],
+    ['How do I filter projects by skill?', /skills needed/, ['/projects', '/volunteer/profile']],
+    ['Does Save profile save my interests?', /both buttons/, ['/volunteer/profile']],
+    ['Can I apply to a project twice?', /once per project/, ['/volunteer/projects']],
+    ['Can I message an organization before my application is approved?', /under review or approved/, ['/messages']],
+    ['What does pending mean?', /waiting for a decision.*earlier decision was withdrawn/, ['/volunteer/projects']],
+    ['What does not selected mean?', /declined/, ['/volunteer/projects', '/projects']],
+    ['Where are my approved applications?', /Current projects/, ['/volunteer/projects']],
+    ['Is my contact email shared automatically?', /off by default/, ['/volunteer/profile']],
   ],
   nonprofit: [
     ['what is HSF', /website where volunteers find and apply to projects/, ['/nonprofit/dashboard']],
@@ -55,6 +64,14 @@ const SIMPLE = {
     ['Where do I edit my organization description?', /Save Changes/, ['/nonprofit/settings']],
     ['Where are the settings?', /Settings/, ['/nonprofit/settings']],
     ['How do I share my contact email?', /off by default/, ['/nonprofit/settings']],
+    ['How do I close a project?', /Set as Completed/, ['/nonprofit/dashboard']],
+    ['How do I stop accepting applications?', /Set as Draft.*Set as Active.*Only use Set as Completed/, ['/nonprofit/dashboard']],
+    ['How do I see all applicants?', /All for the status and All projects.*Clear the search/, ['/nonprofit/dashboard/applicants']],
+    ['Can I message an applicant before approval?', /under review or approved/, ['/messages']],
+    ['How can I reopen a project?', /Set as Active/, ['/nonprofit/dashboard']],
+    ['Can volunteers see drafts?', /Drafts are private/, ['/nonprofit/dashboard']],
+    ['Can I search for an applicant by email address?', /does not look up email/, ['/nonprofit/dashboard/applicants']],
+    ['Is my contact email shared automatically?', /off by default/, ['/nonprofit/settings']],
   ],
 };
 
@@ -65,6 +82,24 @@ for (const [role, cases] of Object.entries(SIMPLE)) {
       assert.ok(found, 'expected a quick answer');
       assert.match(found.answer, expected);
       assert.deepEqual(paths(found), links);
+    });
+  }
+}
+
+for (const role of ['volunteer', 'nonprofit']) {
+  for (const [question, expected] of [
+    ['I forgot my password', /Send reset link/],
+    ['How to reset my password?', /Save new password/],
+    ['Hi, how can I log in without a password?', /Send magic link/],
+    ['Can I use the same email for both accounts?', /different email/],
+    ['How do I log out?', /Sign Out/],
+    ['How do I replay the tour?', /Take the guided tour/],
+    ['Can we message before an application is approved?', /New message/],
+    ['Can I still message after rejection?', /cannot send/],
+  ]) {
+    test(`${role}: ${question} uses the reviewed answer`, () => {
+      assert.match(quickAnswer(question, role)?.answer, expected);
+      assert.equal(quickAnswer(question, null), null);
     });
   }
 }
@@ -81,10 +116,17 @@ const NOT_SIMPLE = {
     'Why can I not apply to a project?',
     "I can't apply to a project",
     'How do I apply to a project without a resume?',
-    'Can I apply to a project twice?',
+    'Can I apply to the same project twice after rejection?',
     'Can I edit my application?',
     'How do I delete my profile?',
-    'Can I message an organization before my application is approved?',
+    'Can I message an organization before I apply?',
+    'Can I message an applicant before approval?',
+    'Why was my application rejected?',
+    'How do I close a project?',
+    'What does pending mean for my reset link?',
+    'How do I reset my password without access to my email?',
+    'I forgot my password and my email',
+    'How do I sign in without a password for someone else?',
     'Why can I not reply in a conversation about a rejected application?',
     'Which project should I apply to?',
     'How many projects are there?',
@@ -127,9 +169,12 @@ const NOT_SIMPLE = {
     'Can you approve my applicant for me?',
     'Approve the applicant',
     'Approve the applicant named Sam Rivera.',
-    'Can I search for an applicant by email address?',
+    'Can I search for an applicant by phone number?',
+    'Can I message an organization before my application is approved?',
     'How do I apply to a project?',
-    'How do I close a project?',
+    'How do I close a project without losing messages?',
+    'Can I apply to a project twice?',
+    'How do I filter projects by skill?',
     'What happens to a project when I reject an applicant?',
     'Can volunteers see my messages?',
     "Can I see a volunteer's messages?",
@@ -157,7 +202,7 @@ test('an account whose type is not known yet gets no quick answer', () => {
 test('every link in a quick answer leads to a page that this kind of account uses', () => {
   assert.ok(ALL_QUICK_ANSWERS.length >= 15);
   for (const { role, answer, links } of ALL_QUICK_ANSWERS) {
-    assert.ok(links.length >= 1, answer);
+    if (links.length === 0) assert.match(answer, /Sign Out|magic link|account type/);
     for (const { path } of links) {
       assert.ok(fs.existsSync(new URL(`../src/app${path}/page.tsx`, import.meta.url)), `${path} has no page`);
       const otherRolePages = role === 'volunteer' ? ['/nonprofit'] : ['/volunteer', '/projects'];
@@ -184,6 +229,15 @@ test('the controls that quick answers name exist on the real screens', () => {
     ['Save Project', 'app/nonprofit/dashboard/edit/[id]/page.tsx'],
     ['Save Changes', 'app/nonprofit/settings/page.tsx'],
     ['New message', 'components/messaging/MessagingWorkspace.tsx'],
+    ['Send reset link', 'app/page.tsx'],
+    ['Send magic link', 'app/page.tsx'],
+    ['Save new password', 'app/reset-password/page.tsx'],
+    ['Sign Out', 'components/layout/Navbar.tsx'],
+    ['Take the guided tour', 'components/tutorial/TutorialHost.tsx'],
+    ['Use my interests', 'components/projects/ProjectFilters.tsx'],
+    ['Set as Completed', 'app/nonprofit/dashboard/page.tsx'],
+    ['Set as Draft', 'app/nonprofit/dashboard/page.tsx'],
+    ['Set as Active', 'app/nonprofit/dashboard/page.tsx'],
   ]) {
     assert.ok(wording.includes(label), `a quick answer should mention "${label}"`);
     assert.ok(read(file).includes(label), `"${label}" is not in ${file}`);
