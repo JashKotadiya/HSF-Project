@@ -214,7 +214,7 @@ export default function HelpAssistant({ compact = false, questionId = "help-ques
                   </button>
                 </p>
               )}
-              {(!outcome.supported || outcome.links.length === 0) && <LinkList title="Where to go next" links={quickLinks} />}
+              {!outcome.quickFor && (!outcome.supported || outcome.links.length === 0) && <LinkList title="Where to go next" links={quickLinks} />}
             </>
           )}
           {outcome?.kind === "error" && (

@@ -45,7 +45,7 @@ const SIMPLE = {
     ['Does Save profile save my interests?', /both buttons/, ['/volunteer/profile']],
     ['Can I apply to a project twice?', /once per project/, ['/volunteer/projects']],
     ['Can I message an organization before my application is approved?', /under review or approved/, ['/messages']],
-    ['What does pending mean?', /not recorded a decision/, ['/volunteer/projects']],
+    ['What does pending mean?', /waiting for a decision.*earlier decision was withdrawn/, ['/volunteer/projects']],
     ['What does not selected mean?', /declined/, ['/volunteer/projects', '/projects']],
     ['Where are my approved applications?', /Current projects/, ['/volunteer/projects']],
     ['Is my contact email shared automatically?', /off by default/, ['/volunteer/profile']],
@@ -65,6 +65,8 @@ const SIMPLE = {
     ['Where are the settings?', /Settings/, ['/nonprofit/settings']],
     ['How do I share my contact email?', /off by default/, ['/nonprofit/settings']],
     ['How do I close a project?', /Set as Completed/, ['/nonprofit/dashboard']],
+    ['How do I stop accepting applications?', /Set as Draft.*Set as Active.*Only use Set as Completed/, ['/nonprofit/dashboard']],
+    ['How do I see all applicants?', /All for the status and All projects.*Clear the search/, ['/nonprofit/dashboard/applicants']],
     ['Can I message an applicant before approval?', /under review or approved/, ['/messages']],
     ['How can I reopen a project?', /Set as Active/, ['/nonprofit/dashboard']],
     ['Can volunteers see drafts?', /Drafts are private/, ['/nonprofit/dashboard']],
@@ -200,7 +202,7 @@ test('an account whose type is not known yet gets no quick answer', () => {
 test('every link in a quick answer leads to a page that this kind of account uses', () => {
   assert.ok(ALL_QUICK_ANSWERS.length >= 15);
   for (const { role, answer, links } of ALL_QUICK_ANSWERS) {
-    assert.ok(links.length >= 1, answer);
+    if (links.length === 0) assert.match(answer, /Sign Out|magic link|account type/);
     for (const { path } of links) {
       assert.ok(fs.existsSync(new URL(`../src/app${path}/page.tsx`, import.meta.url)), `${path} has no page`);
       const otherRolePages = role === 'volunteer' ? ['/nonprofit'] : ['/volunteer', '/projects'];

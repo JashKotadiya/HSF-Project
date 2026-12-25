@@ -149,6 +149,15 @@ for (const auth of [volunteer, nonprofit]) {
   });
 }
 
+test('password recovery explains how to reach sign-in without sending the user back to Help', async t => {
+  const ui = await setup(t);
+  await ask(ui, 'How do I reset my password?');
+  assert.match(ui.text(), /Sign Out.*Forgot password.*Send reset link/);
+  assert.doesNotMatch(ui.text(), /Related pages|Where to go next/);
+  assert.ok(ui.button('Ask the AI instead'));
+  assert.equal(ui.requests.length, 0);
+});
+
 test('a simple question is answered at once from the guide, without sending anything', async t => {
   const ui = await setup(t);
   await ask(ui, 'where is the project page');

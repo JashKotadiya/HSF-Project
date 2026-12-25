@@ -103,7 +103,6 @@ const APPLICANTS = link("Applicants", "/nonprofit/dashboard/applicants");
 const SETTINGS = link("Settings", "/nonprofit/settings");
 const MESSAGES = link("Messages", "/messages");
 const TOUR = link("Help guide", "/help/tutorial");
-const HELP_PAGE = link("Help", "/help");
 
 const ABOUT =
   "Human Service Forum (HSF) is a website where volunteers find and apply to projects run by nonprofit organizations.";
@@ -128,26 +127,29 @@ type FAQ = {
   links: Partial<Record<AppRole, QuickLink[]>>;
 };
 const everyone = (page: QuickLink) => ({ volunteer: [page], nonprofit: [page] });
+// The sign-in screen redirects signed-in visitors. Explain how to reach it
+// without linking back to Help or navigating away from an active session.
+const accountLinks = { volunteer: [], nonprofit: [] };
 const FAQS: FAQ[] = [
   {
     questions: ["i forgot my password", "forgot password", "how do i reset my password", "how do i change my password", "where is forgot password"],
-    answer: "On the sign-in page, choose Forgot password? Enter your account email and choose Send reset link. Open the email, enter your new password twice and choose Save new password. Your account type stays the same.",
-    links: everyone(HELP_PAGE),
+    answer: "If you're signed in, save your work and choose Sign Out in the top bar. Choose Forgot password? Enter your account email and choose Send reset link. Open the link in your email, enter your new password twice and choose Save new password. Your account type stays the same.",
+    links: accountLinks,
   },
   {
     questions: ["what is a magic link", "how do i get a magic link", "how do i sign in without a password", "how do i sign in with a magic link", "can i sign in without a password"],
-    answer: "A magic link signs you in once without a password. On the sign-in page, choose Sign in without a password (magic link). Enter your account email, choose Send magic link and open the link in your inbox.",
-    links: everyone(HELP_PAGE),
+    answer: "A magic link signs you in once without a password. Next time you sign in, choose Sign in without a password (magic link). Enter your account email, choose Send magic link and open the link in your inbox.",
+    links: accountLinks,
   },
   {
     questions: ["can i use the same email for both accounts", "can i use the same email for both roles", "can i be a volunteer and an organization", "can i use the same email for a volunteer and an organization account"],
     answer: "Each email has one account type. To use HSF as both a volunteer and an organization, sign up with a different email for the second account. Resetting your password does not switch roles.",
-    links: everyone(HELP_PAGE),
+    links: accountLinks,
   },
   {
     questions: ["how do i sign out", "where is sign out", "how do i logout"],
     answer: "Choose Sign Out in the top bar. To switch accounts, sign in again with the other account's email and account type.",
-    links: everyone(HELP_PAGE),
+    links: accountLinks,
   },
   {
     questions: ["how do i replay the tour", "how do i restart the tour", "how do i take the tour again", "where is the guided tour"],
@@ -186,7 +188,7 @@ const FAQS: FAQ[] = [
   },
   {
     questions: ["what does under review mean", "what does pending mean", "what does application pending mean", "what does pending application mean"],
-    answer: "Under review means the organization has not recorded a decision yet. Open My Projects and choose Application details to see saved updates.",
+    answer: "Under review means the application is waiting for a decision. It can also mean an earlier decision was withdrawn. Open My Projects and choose Application details to see saved updates.",
     links: { volunteer: [VOLUNTEER_PROJECTS] },
   },
   {
@@ -200,8 +202,8 @@ const FAQS: FAQ[] = [
     links: { volunteer: [VOLUNTEER_PROJECTS] },
   },
   {
-    questions: ["how do i close a project", "how do i mark a project as completed", "how do i complete a project", "how do i stop accepting applications"],
-    answer: "Open My Projects, choose More next to the project and select Set as Completed. The project moves to Completed and stops accepting applications.",
+    questions: ["how do i close a project", "how do i mark a project as completed", "how do i complete a project"],
+    answer: "Open My Projects, choose More next to the project and select Set as Completed if the work is finished. This stops new applications and counts the project as completed in HSF reporting.",
     links: { nonprofit: [ORGANIZATION_PROJECTS] },
   },
   {
@@ -210,13 +212,13 @@ const FAQS: FAQ[] = [
     links: { nonprofit: [ORGANIZATION_PROJECTS] },
   },
   {
-    questions: ["can volunteers see drafts", "can volunteers see draft projects", "how do i unpublish a project", "how do i make a project a draft"],
-    answer: "Drafts are private. To take a live project out of Browse Projects, open My Projects, choose More and select Set as Draft. Volunteers cannot apply while it is a draft.",
+    questions: ["can volunteers see drafts", "can volunteers see draft projects", "how do i unpublish a project", "how do i make a project a draft", "how do i stop accepting applications", "how do i pause applications"],
+    answer: "Drafts are private. To pause new applications, open My Projects, choose More and select Set as Draft. This hides the listing from Browse Projects. Select Set as Active to reopen it. Only use Set as Completed when the work is finished.",
     links: { nonprofit: [ORGANIZATION_PROJECTS] },
   },
   {
     questions: ["how do i search applicants", "how do i find an applicant", "how do i filter applicants", "can i search for an applicant by email address", "can i search applicants by email", "how do i see all applicants"],
-    answer: "Open Applicants and choose All to include every status. Filter by project or search by applicant name or project title. The search does not look up email addresses.",
+    answer: "Open Applicants and choose All for the status and All projects for the project. Clear the search box to see everyone, or search by applicant name or project title. The search does not look up email addresses.",
     links: { nonprofit: [APPLICANTS] },
   },
 ];
