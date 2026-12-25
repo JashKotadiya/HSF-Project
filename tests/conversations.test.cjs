@@ -26,6 +26,9 @@ async function fixture(t) {
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
       SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
     $$;
+    CREATE FUNCTION public.organization_account_can_manage(account_id uuid) RETURNS boolean LANGUAGE sql STABLE AS $$
+      SELECT account_id IS NOT NULL
+    $$;
     CREATE FUNCTION public.organization_can_manage() RETURNS boolean LANGUAGE sql STABLE AS $$
       SELECT auth.uid() IS NOT NULL
     $$;

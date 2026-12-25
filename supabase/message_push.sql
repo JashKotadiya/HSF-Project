@@ -1,4 +1,4 @@
--- Apply after conversations.sql. Browser subscriptions and delivery jobs are private.
+-- Apply after organization_approval.sql and conversations.sql. Browser subscriptions and delivery jobs are private.
 begin;
 
 create table if not exists public.message_push_subscriptions (
@@ -134,7 +134,8 @@ language sql security definer set search_path = '' as $$
       and m.created_at > now() - interval '24 hours'
       and s.user_id <> m.sender_id
       and ((m.sender_id = p.user_id and s.user_id = a.volunteer_id)
-        or (m.sender_id = a.volunteer_id and s.user_id = p.user_id))
+        or (m.sender_id = a.volunteer_id and s.user_id = p.user_id
+          and public.organization_account_can_manage(s.user_id)))
     order by d.available_at, d.message_id, d.subscription_id
     limit 12 for update of d skip locked
   )

@@ -15,7 +15,7 @@ function loadReturnPath() {
   return exports;
 }
 
-function loadPushClient({ configure = true, existing = false, blocked = false } = {}) {
+function loadPushClient({ configure = true, existing = false, blocked = false, getKey = async () => '' } = {}) {
   const state = { blocked, permissionRequests: 0, subscription: null, beforeRegister: () => {} };
   const calls = [];
   const storage = new Map();
@@ -48,7 +48,7 @@ function loadPushClient({ configure = true, existing = false, blocked = false } 
       setItem: (key, value) => { checkStorage(); storage.set(key, value); },
       removeItem: key => { checkStorage(); storage.delete(key); },
     },
-    require: () => ({ rpc: async (name, args) => {
+    require: () => ({ getMessagePushPublicKey: getKey, rpc: async (name, args) => {
       calls.push([name, args]);
       if (name === 'register_message_push_subscription') await state.beforeRegister();
       return { data: 'subscription-id', error: null };
@@ -56,6 +56,31 @@ function loadPushClient({ configure = true, existing = false, blocked = false } 
   });
   return { state, calls, ...exports };
 }
+
+test('public key discovery retries after downtime without prompting or creating a subscription', async () => {
+  let requests = 0;
+  const client = loadPushClient({ configure: false, getKey: async () => {
+    if (++requests === 1) throw new Error('offline');
+    return 'AA';
+  } });
+  assert.equal(await client.readPushState(), 'unconfigured');
+  assert.deepEqual(await Promise.all([client.readPushState(), client.readPushState()]), ['off', 'off']);
+  assert.equal(requests, 2);
+  assert.equal(client.state.permissionRequests, 0);
+  assert.equal(client.state.subscription, null);
+  assert.equal(await client.enablePush('account'), 'on');
+  assert.equal(client.state.permissionRequests, 1);
+  assert.equal(await client.readPushState(), 'on');
+  assert.equal(requests, 2);
+});
+
+test('a device registered with a different public key needs a fresh opt-in', async () => {
+  const client = loadPushClient({ existing: true });
+  client.state.subscription.options = { applicationServerKey: Uint8Array.of(1).buffer };
+  assert.equal(await client.readPushState(), 'expired');
+  assert.equal(client.state.permissionRequests, 0);
+  assert.deepEqual(client.calls, []);
+});
 
 test('blocked site storage prevents enabling notifications before the permission prompt', async () => {
   const client = loadPushClient({ blocked: true });

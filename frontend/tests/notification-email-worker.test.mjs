@@ -16,11 +16,11 @@ const env = {
   HSF_NOTIFICATION_SITE_URL: 'https://hsf.example.test',
 };
 
-function setup({ jobs = [job], started = true, email = 'private@example.test', extraEnv = {}, ...options } = {}) {
+function setup({ jobs = [job], started = true, email = 'private@example.test', verified = true, extraEnv = {}, ...options } = {}) {
   const finishes = [];
   const backend = createBackend({
     ...options,
-    users: { [recipient]: { email, email_confirmed_at: '2026-01-01T00:00:00Z' } },
+    users: { [recipient]: { email, email_confirmed_at: verified ? '2026-01-01T00:00:00Z' : null } },
     rpc: {
       claim_notification_email_jobs: () => jobs,
       start_notification_email: () => started,
@@ -43,6 +43,41 @@ test('only an authenticated scheduler with a configured site can access the queu
   const unconfigured = setup({ extraEnv: { HSF_NOTIFICATION_SITE_URL: '' } });
   assert.equal((await unconfigured.run()).status, 503);
   assert.equal(unconfigured.backend.requests.length, 0);
+});
+
+test('missing credentials and unsafe site URLs do not consume queue attempts', async () => {
+  for (const extraEnv of [
+    { EMAIL_PROVIDER: 'gmail' }, { RESEND_API_KEY: '' },
+    { HSF_NOTIFICATION_SITE_URL: 'http://localhost:3000' },
+    { HSF_NOTIFICATION_SITE_URL: 'http://localhost.example.test', TEST_EMAIL_OVERRIDE: 'test@example.test' },
+    { HSF_NOTIFICATION_SITE_URL: 'https://hsf.example.test/messages' },
+  ]) {
+    const { backend, run } = setup({ extraEnv });
+    assert.equal((await run()).status, 503);
+    assert.equal(backend.requests.length, 0);
+  }
+});
+
+test('a local rehearsal sends through the Gmail relay to the test inbox only', async () => {
+  const { backend, run } = setup({ extraEnv: {
+    HSF_NOTIFICATION_SITE_URL: 'http://localhost:3000',
+    EMAIL_PROVIDER: 'gmail', TEST_EMAIL_OVERRIDE: 'controlled@example.test',
+    GMAIL_RELAY_URL: 'https://script.google.com/macros/s/test-relay/exec', GMAIL_RELAY_SECRET: 'test-relay-secret',
+  } });
+  assert.equal((await (await run()).json()).sent, 1);
+  assert.equal(backend.emails.length, 1);
+  assert.equal(backend.emails[0].to, 'controlled@example.test');
+  assert.match(backend.emails[0].html, /http:\/\/localhost:3000\/messages\?application=application/);
+});
+
+test('unconfirmed recipients are skipped and temporary lookup failures retry before dispatch', async () => {
+  for (const [options, outcome] of [[{ verified: false }, 'skipped'], [{ authFailures: [recipient] }, 'retry']]) {
+    const { run, backend, finishes } = setup(options);
+    assert.equal((await (await run()).json())[outcome], 1);
+    assert.deepEqual(finishes, [outcome]);
+    assert.equal(backend.emails.length, 0);
+    assert.ok(!backend.rpcCalls.some(call => call.name === 'start_notification_email'));
+  }
 });
 
 test('message email comes from a saved job and uses the verified private address and exact conversation link', async () => {
