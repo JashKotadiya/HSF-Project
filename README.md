@@ -137,7 +137,7 @@ Windows PowerShell:
 ```powershell
 cd backend
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install fastapi uvicorn python-dotenv supabase
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 cd ..
 ```
 
@@ -146,7 +146,7 @@ macOS or Linux:
 ```bash
 cd backend
 python3 -m venv .venv
-./.venv/bin/python -m pip install fastapi uvicorn python-dotenv supabase
+./.venv/bin/python -m pip install -r requirements.txt
 cd ..
 ```
 
@@ -190,6 +190,8 @@ cd backend
 The backend runs at `http://localhost:8000`. Open [http://localhost:8000/docs](http://localhost:8000/docs) for interactive API documentation. The backend has no route at `/`, so use `/docs` to check that it is running.
 
 Keep both terminals open while developing. Press `Ctrl+C` in either terminal to stop that server. The `--reload` option restarts the backend when its Python files change and is intended for development. See the [FastAPI server documentation](https://fastapi.tiangolo.com/deployment/manually/).
+
+For hosted environments, configure `HSF_FRONTEND_ORIGINS` and follow the [deployment checks](docs/deployment-checks.md).
 
 ## Frontend commands
 
