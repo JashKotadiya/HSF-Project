@@ -90,7 +90,7 @@ Application and decision emails work only after the hosting team configures and 
 
 ## Help and HSF reporting
 
-Open **Help** for common questions and answers. The **AI help** box can answer questions about using the website. Its answer may be wrong, and your question is sent to Google's Gemini service. Do not put passwords, private messages, or personal information into the question. The assistant cannot apply, send messages, approve people, or change your account. The full assistant remains on the Help page.
+Open **Help** for common questions and answers. The **AI help** box can answer questions about using the website. Simple questions, such as "Where is the project page?", are answered straight from the help guide. Other questions are sent to Google's Gemini service, and those answers may be wrong. If a quick answer misses the point, choose **Ask the AI instead**. Do not put passwords, private messages, or personal information into the question. The assistant cannot apply, send messages, approve people, or change your account. The full assistant remains on the Help page.
 
 ![Common questions on the Help page](images/help-questions-screen.png)
 

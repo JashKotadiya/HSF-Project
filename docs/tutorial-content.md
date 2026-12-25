@@ -11,6 +11,7 @@ This is the reviewed guidance for the guided tour and the Help guide (issue #98)
 | Guided tour | Tour & help button at the bottom left of every signed-in page |
 | Plain text Help guide | `/help/tutorial` |
 | Help assistant | `/help` |
+| Quick answers to simple questions, given without the AI | `frontend/src/lib/help/quickAnswers.ts` |
 
 The tour text in `steps.ts` is a short version of the walkthroughs below. When a workflow changes, update both. If the change is large enough that people who already finished or skipped the tour should see it again, increase `TOUR_VERSION` in `steps.ts`. Small wording fixes do not need a new version.
 

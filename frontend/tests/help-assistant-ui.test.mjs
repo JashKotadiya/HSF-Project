@@ -40,6 +40,8 @@ test('the assistant is clearly labeled as an AI prototype and says what it canno
   assert.ok(text.includes('written by an AI'));
   assert.ok(text.includes('can be wrong'));
   assert.ok(text.includes('Gemini'), 'says where the question is sent');
+  assert.ok(text.includes('Common questions are answered straight from our help guide'));
+  assert.ok(text.includes('Other questions are sent to'), 'says which questions leave the site');
   assert.ok(text.includes('personal information'));
   assert.ok(text.includes("can't send messages, apply to projects, approve applicants or change your account"));
 });
@@ -56,7 +58,7 @@ test('compact assistant keeps its question controls and uses a distinct field la
   assert.ok(ui.button('Ask'));
   assert.ok(ui.text().includes('Gemini'));
   assert.ok(!ui.text().includes('Need to reach a person?'));
-  await ask(ui, 'How do I apply?');
+  await ask(ui, 'How do I apply with a friend?');
   assert.ok(ui.text().includes('Use Browse Projects.'));
 });
 
@@ -102,7 +104,7 @@ test('Ask stays disabled until there is a question, and nothing is sent without 
   assert.equal(ui.button('Ask').props.disabled, true);
   await type(ui, '    ');
   assert.equal(ui.button('Ask').props.disabled, true);
-  await type(ui, 'How do I apply?');
+  await type(ui, 'How do I apply with a friend?');
   assert.equal(ui.button('Ask').props.disabled, false);
   assert.equal(helpRequests(ui).length, 0);
 });
@@ -113,20 +115,80 @@ test('asking sends only the trimmed question and shows the answer with its relat
   const ui = await setup(t, {
     respond: () => answer('Open a project and choose Apply.', { links: [{ label: 'Apply to a project', path: '/projects' }] }),
   });
-  await ask(ui, '  How do I apply to a project?  ');
+  await ask(ui, '  How do I apply with a friend?  ');
 
   assert.equal(helpRequests(ui).length, 1);
-  assert.deepEqual(helpRequests(ui)[0].body, { question: 'How do I apply to a project?' });
+  assert.deepEqual(helpRequests(ui)[0].body, { question: 'How do I apply with a friend?' });
   assert.equal(ui.requests.length, 1, 'no other request is made');
   assert.ok(ui.text().includes('Open a project and choose Apply.'));
   assert.ok(ui.text().includes('Related pages'));
   assert.ok(links(ui).some(link => link.href === '/projects' && link.label === 'Apply to a project'));
 });
 
+// ---- Simple questions are answered from the guide, without the AI ----------------------------------
+
+test('a simple question is answered at once from the guide, without sending anything', async t => {
+  const ui = await setup(t);
+  await ask(ui, 'where is the project page');
+  assert.equal(ui.requests.length, 0, 'no request at all: not the function, not the AI');
+  assert.ok(ui.text().includes('Open Browse Projects in the top bar'));
+  assert.ok(ui.text().includes('Answered from the help guide, without AI'));
+  assert.deepEqual(links(ui).map(link => link.href).slice(0, 2), ['/projects', '/volunteer/projects']);
+  assert.equal(ui.button('Ask').props.disabled, false);
+});
+
+test('a simple question is answered for the kind of account asking', async t => {
+  const ui = await setup(t, { auth: nonprofit });
+  await ask(ui, 'where is the project page');
+  assert.equal(ui.requests.length, 0);
+  assert.ok(ui.text().includes("your organization's projects"));
+  assert.ok(links(ui).some(link => link.href === '/nonprofit/dashboard'));
+  assert.ok(!links(ui).some(link => link.href === '/projects'));
+});
+
+test('simple questions still work while the AI is unavailable', async t => {
+  const ui = await setup(t, { respond: () => json({ error: 'Not available.', code: 'unavailable' }, 503) });
+  await ask(ui, 'How do I apply with a friend?');
+  assert.ok(ui.text().includes('Not available.'));
+  await ask(ui, 'What is HSF?');
+  assert.ok(ui.text().includes('website where volunteers find and apply to projects'));
+  assert.ok(!ui.text().includes('Not available.'));
+  assert.equal(helpRequests(ui).length, 1);
+});
+
+test('a quick answer that missed the point can be sent to the AI, using the question it answered', async t => {
+  const ui = await setup(t, { respond: () => answer('A fuller answer.') });
+  await ask(ui, 'What is HSF?');
+  await type(ui, 'Something else typed since');
+  await ui.click('Ask the AI instead');
+  await ui.settle();
+  assert.deepEqual(helpRequests(ui).map(request => request.body), [{ question: 'What is HSF?' }]);
+  assert.ok(ui.text().includes('A fuller answer.'));
+  assert.ok(!ui.text().includes('without AI'));
+  assert.equal(ui.button('Ask the AI instead'), undefined);
+});
+
+test('an answer from the AI is not labeled as a quick answer', async t => {
+  const ui = await setup(t);
+  await ask(ui, 'How do I apply with a friend?');
+  assert.equal(helpRequests(ui).length, 1);
+  assert.ok(!ui.text().includes('without AI'));
+  assert.equal(ui.button('Ask the AI instead'), undefined);
+});
+
+test('a quick answer is cleared for a different account', async t => {
+  const ui = await setup(t);
+  await ask(ui, 'What is HSF?');
+  ui.setAuth({ user: { id: 'volunteer-2' }, role: 'volunteer', loading: false });
+  await ui.settle();
+  assert.ok(!ui.text().includes('website where volunteers'));
+  assert.equal(questionField(ui).props.value, '');
+});
+
 test('while a question is being answered the button shows progress and a second press is ignored', async t => {
   const pending = deferred();
   const ui = await setup(t, { respond: () => pending.promise });
-  await type(ui, 'How do I apply?');
+  await type(ui, 'How do I apply with a friend?');
   const firstPress = ui.button('Ask').props.onClick;
   const sending = firstPress();
   firstPress(); // pressed again before the page has updated
@@ -337,12 +399,12 @@ for (const [name, respond, expected] of [
   test(`${name} shows a clear message with pages to use instead, and the question can be asked again`, async t => {
     let failing = true;
     const ui = await setup(t, { respond: () => (failing ? respond() : answer('Open Browse Projects.')) });
-    await ask(ui, 'How do I apply?');
+    await ask(ui, 'How do I apply with a friend?');
 
     assert.ok(ui.text().includes(expected));
     assert.ok(ui.text().includes('Where to go next'));
     assert.ok(links(ui).some(link => link.href === '/projects'));
-    assert.deepEqual(questionField(ui).props.value, 'How do I apply?', 'the question is kept');
+    assert.deepEqual(questionField(ui).props.value, 'How do I apply with a friend?', 'the question is kept');
     assert.equal(ui.button('Ask').props.disabled, false);
 
     failing = false;
