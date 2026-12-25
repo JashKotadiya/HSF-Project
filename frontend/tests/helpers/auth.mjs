@@ -20,9 +20,16 @@ export function deferred() {
 
 export function setup(t, settings = {}) {
   const requests = [], clients = [], clientOptions = [], events = [], redirects = [];
+  const providerRedirects = [];
+  const stored = new Map();
+  const sessionStorage = {
+    getItem: key => stored.get(key) ?? null,
+    setItem: (key, value) => stored.set(key, value),
+    removeItem: key => stored.delete(key),
+  };
   const user = {
     id: '00000000-0000-0000-0000-000000000001', email: 'account@example.test',
-    aud: 'authenticated', created_at: '2026-01-01T00:00:00Z', app_metadata: {},
+    aud: 'authenticated', created_at: '2026-01-01T00:00:00Z', app_metadata: { provider: settings.provider ?? 'email' },
     user_metadata: { role: settings.metadataRole ?? settings.role ?? 'volunteer' },
   };
   const expires = Math.floor(Date.now() / 1000) + 3600;
@@ -34,7 +41,14 @@ export function setup(t, settings = {}) {
     const url = new URL(input);
     const request = { path: url.pathname, method: init.method || 'GET', search: url.searchParams, body: init.body ? JSON.parse(init.body) : null, headers: new Headers(init.headers) };
     requests.push(request);
+    if (url.pathname === '/auth/v1/settings') {
+      if (settings.settingsError) return json({ message: 'Unavailable' }, 503);
+      return json({ external: { google: settings.googleEnabled ?? false, azure: settings.microsoftEnabled } });
+    }
     if (url.pathname === '/auth/v1/token') {
+      if (settings.badProviderCode && url.searchParams.get('grant_type') === 'pkce') {
+        return json({ code: 'invalid_grant', message: 'Invalid authorization code' }, 400);
+      }
       if (settings.badPassword) return json({ code: 'invalid_credentials', message: 'Invalid login credentials' }, 400);
       return json(tokenResponse);
     }
@@ -52,6 +66,10 @@ export function setup(t, settings = {}) {
       return json({});
     }
     if (url.pathname === '/auth/v1/recover') return json({});
+    if (url.pathname === '/rest/v1/rpc/hsf_complete_provider_signup') {
+      if (settings.beforeProviderCompletion) await settings.beforeProviderCompletion();
+      return json(settings.missingProfile ? request.body.account_role : settings.role ?? 'volunteer');
+    }
     if (url.pathname === '/auth/v1/logout') {
       if (settings.logoutError) return json({ code: 'unexpected_failure', message: 'Temporary logout failure' }, 500);
       return new Response(null, { status: 204 });
@@ -86,14 +104,15 @@ export function setup(t, settings = {}) {
     }).outputText;
     const exported = {};
     vm.runInNewContext(compiled, {
-      exports: exported, Error, Date, URL, URLSearchParams,
+      exports: exported, Error, Date, URL, URLSearchParams, fetch, AbortController,
       process: { env: {
         NEXT_PUBLIC_SUPABASE_URL: 'https://database.example.test',
         NEXT_PUBLIC_SUPABASE_ANON_KEY: 'test-anon-key',
+        NEXT_PUBLIC_AUTH_GOOGLE_ENABLED: settings.googleFlag,
       } },
       window: {
-        location: { origin: 'http://localhost:3000', search: '', hash: '' },
-        history: { replaceState() {} }, setTimeout, clearTimeout,
+        location: { origin: 'http://localhost:3000', search: '', hash: '', assign: url => providerRedirects.push(url) },
+        history: { replaceState() {} }, sessionStorage, setTimeout, clearTimeout,
       },
       require(id) {
         if (id === '@supabase/supabase-js') return { createClient(url, key, options) {
@@ -157,8 +176,8 @@ export function setup(t, settings = {}) {
     return text(node.props?.children);
   }
   return {
-    supabase, signInWithRole, emailAuth: load('lib/emailAuth.ts'),
-    requests, clientOptions, events, redirects, user, accessToken,
+    supabase, signInWithRole, emailAuth: load('lib/emailAuth.ts'), providerSignIn: load('lib/providerSignIn.ts'),
+    sessionStorage, providerRedirects, requests, clientOptions, events, redirects, user, accessToken,
     ui: {
       render, settle, find, text,
       click(label) { find(node => node.type === 'button' && text(node).trim() === label).props.onClick(); render(); },

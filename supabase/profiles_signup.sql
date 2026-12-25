@@ -35,6 +35,11 @@ as $$
 declare
   r text;
 begin
+  -- Google and Microsoft supply identity, while HSF assigns the account type.
+  if new.raw_app_meta_data->>'provider' in ('google', 'azure') then
+    return new;
+  end if;
+
   r := lower(coalesce(new.raw_user_meta_data->>'role', 'volunteer'));
   if r in ('nonprofit', 'organization', 'org') then
     r := 'nonprofit';
@@ -54,3 +59,41 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- Complete a provider signup once. Read Auth's provider metadata on the server
+-- and preserve a role already recorded by another session or account path.
+create or replace function public.hsf_complete_provider_signup(account_role text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  account_id uuid := auth.uid();
+  saved_role text;
+begin
+  if account_id is null or account_role is null or account_role not in ('volunteer', 'nonprofit') then
+    raise exception 'Choose a volunteer or organization account.' using errcode = '22023';
+  end if;
+
+  select p.role into saved_role from public.profiles p where p.id = account_id;
+  if found then
+    return saved_role;
+  end if;
+
+  if not exists (
+    select 1 from auth.users u
+    where u.id = account_id and u.raw_app_meta_data->>'provider' in ('google', 'azure')
+  ) then
+    raise exception 'This account cannot use provider signup.' using errcode = '42501';
+  end if;
+
+  insert into public.profiles (id, role) values (account_id, account_role)
+    on conflict (id) do nothing;
+  select p.role into saved_role from public.profiles p where p.id = account_id;
+  return saved_role;
+end;
+$$;
+
+revoke execute on function public.hsf_complete_provider_signup(text) from public, anon;
+grant execute on function public.hsf_complete_provider_signup(text) to authenticated;
