@@ -49,13 +49,36 @@ class AuthenticationTests(unittest.TestCase):
         )
         self.backend = importlib.util.module_from_spec(spec)
         with (
-            patch.dict(os.environ, {"SUPABASE_URL": "https://database.example.test", "SUPABASE_KEY": "test-key"}),
+            patch.dict(os.environ, {
+                "SUPABASE_URL": "https://database.example.test", "SUPABASE_KEY": "test-key",
+                "HSF_FRONTEND_ORIGINS": "https://site.example.test/, https://second.example.test",
+            }),
             patch("dotenv.load_dotenv"),
             patch("supabase.create_client", side_effect=local_client),
         ):
             spec.loader.exec_module(self.backend)
         self.client = TestClient(self.backend.app, raise_server_exceptions=False)
         self.addCleanup(self.client.close)
+
+    def test_frontend_preflight_uses_only_deployment_origins(self):
+        for origin, status in [
+            ("https://site.example.test", 200), ("https://second.example.test", 200),
+            ("http://localhost:3000", 400), ("https://site.example.test.invalid", 400),
+        ]:
+            response = self.client.options("/posts", headers={
+                "Origin": origin, "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "authorization",
+            })
+            self.assertEqual(response.status_code, status)
+            self.assertEqual(response.headers.get("access-control-allow-origin"), origin if status == 200 else None)
+        self.assertFalse(self.requests)
+
+    def test_frontend_origin_validation(self):
+        self.assertIn("http://localhost:3000", self.backend.frontend_origins(None))
+        for setting in ["", "*", "https://*.example.test", "https://site.test/path", "https://a:b@host",
+                        "https://site.test:abc", "https://site.test,", "ftp://site.test", "http://x?y"]:
+            with self.assertRaisesRegex(RuntimeError, "HSF_FRONTEND_ORIGINS"):
+                self.backend.frontend_origins(setting)
 
     def respond(self, request):
         self.requests.append(request)
