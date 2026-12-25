@@ -4,7 +4,7 @@ import type { AppRole } from "@/lib/roles";
  * Quick answers: simple questions the help assistant answers by itself, without the AI.
  *
  * How a question is matched (the same question always gives the same result):
- *   1. Each word is looked up in WORDS, which turns it into a keyword ("inbox" -> message),
+ *   1. First check whole FAQ phrases. Otherwise turn each word into a keyword ("inbox" -> message),
  *      a question word ("where"), or nothing at all ("the").
  *   2. A word that is not in the list means the question says something the rules cannot
  *      account for ("why", "not", "before", a name...), so it goes to the AI.
@@ -103,6 +103,7 @@ const APPLICANTS = link("Applicants", "/nonprofit/dashboard/applicants");
 const SETTINGS = link("Settings", "/nonprofit/settings");
 const MESSAGES = link("Messages", "/messages");
 const TOUR = link("Help guide", "/help/tutorial");
+const HELP_PAGE = link("Help", "/help");
 
 const ABOUT =
   "Human Service Forum (HSF) is a website where volunteers find and apply to projects run by nonprofit organizations.";
@@ -118,6 +119,123 @@ const HELP: QuickAnswer = {
     "Open Help in the top bar for common questions. To replay the tour or read the same guide as plain text, choose Tour & help at the bottom left.",
   links: [TOUR],
 };
+
+// Some questions depend on word order or a qualifier such as "before" or "twice".
+// Match the whole phrase instead of making those words optional in every keyword rule.
+type FAQ = {
+  questions: string[];
+  answer: string;
+  links: Partial<Record<AppRole, QuickLink[]>>;
+};
+const everyone = (page: QuickLink) => ({ volunteer: [page], nonprofit: [page] });
+const FAQS: FAQ[] = [
+  {
+    questions: ["i forgot my password", "forgot password", "how do i reset my password", "how do i change my password", "where is forgot password"],
+    answer: "On the sign-in page, choose Forgot password? Enter your account email and choose Send reset link. Open the email, enter your new password twice and choose Save new password. Your account type stays the same.",
+    links: everyone(HELP_PAGE),
+  },
+  {
+    questions: ["what is a magic link", "how do i get a magic link", "how do i sign in without a password", "how do i sign in with a magic link", "can i sign in without a password"],
+    answer: "A magic link signs you in once without a password. On the sign-in page, choose Sign in without a password (magic link). Enter your account email, choose Send magic link and open the link in your inbox.",
+    links: everyone(HELP_PAGE),
+  },
+  {
+    questions: ["can i use the same email for both accounts", "can i use the same email for both roles", "can i be a volunteer and an organization", "can i use the same email for a volunteer and an organization account"],
+    answer: "Each email has one account type. To use HSF as both a volunteer and an organization, sign up with a different email for the second account. Resetting your password does not switch roles.",
+    links: everyone(HELP_PAGE),
+  },
+  {
+    questions: ["how do i sign out", "where is sign out", "how do i logout"],
+    answer: "Choose Sign Out in the top bar. To switch accounts, sign in again with the other account's email and account type.",
+    links: everyone(HELP_PAGE),
+  },
+  {
+    questions: ["how do i replay the tour", "how do i restart the tour", "how do i take the tour again", "where is the guided tour"],
+    answer: "Open Tour & help at the bottom left and choose Take the guided tour. You can also choose Read the guide as text.",
+    links: everyone(TOUR),
+  },
+  {
+    questions: ["is my contact email shared automatically", "is my email shared automatically", "is contact sharing on by default", "is my login email shared"],
+    answer: "No. Contact sharing is off by default. To share a contact email, open Contact Preferences on the page below. HSF does not automatically share your sign-in email.",
+    links: { volunteer: [PROFILE], nonprofit: [SETTINGS] },
+  },
+  {
+    questions: ["can we message before an application is approved", "can i message before approval", "can i send a message before approval", "can i message before my application is approved"],
+    answer: "Yes. Open Messages, choose New message and select the application. You can message while it is under review or approved. If the application is rejected, the existing conversation becomes read-only.",
+    links: everyone(MESSAGES),
+  },
+  {
+    questions: ["can i message after rejection", "can i still message after rejection", "can i send messages after an application is rejected"],
+    answer: "No. You can still read the conversation in Messages, but you cannot send new messages about a rejected application.",
+    links: everyone(MESSAGES),
+  },
+  {
+    questions: ["how do i find a project that fits me", "how do i find projects that match my interests", "how do i filter projects", "how do i filter projects by skill", "how do i filter projects by cause area", "how do i use my interests"],
+    answer: "In Browse Projects, search by title, organization or skill. Filter by cause area or skills needed. To use your saved causes, choose Save interests in My Profile, then turn on Use my interests in Browse Projects.",
+    links: { volunteer: [BROWSE, PROFILE] },
+  },
+  {
+    questions: ["why are there separate save profile and save interests buttons", "how do i save my skills and interests", "does save profile save my interests"],
+    answer: "Skills and interests are saved separately. Choose Save profile for skills and experience. Choose Save interests for cause areas. If you changed both, use both buttons.",
+    links: { volunteer: [PROFILE] },
+  },
+  {
+    questions: ["can i apply to a project twice", "can i apply to the same project twice", "can i apply twice", "how many times can i apply to a project"],
+    answer: "You can apply once per project. To check a submission, open My Projects and choose Application details beside the project.",
+    links: { volunteer: [VOLUNTEER_PROJECTS] },
+  },
+  {
+    questions: ["what does under review mean", "what does pending mean", "what does application pending mean", "what does pending application mean"],
+    answer: "Under review means the organization has not recorded a decision yet. Open My Projects and choose Application details to see saved updates.",
+    links: { volunteer: [VOLUNTEER_PROJECTS] },
+  },
+  {
+    questions: ["what does not selected mean", "what does rejected mean", "what does application rejected mean"],
+    answer: "Not selected means the organization declined the application. Open My Projects and choose Application details for its history. You can still apply to other active projects.",
+    links: { volunteer: [VOLUNTEER_PROJECTS, BROWSE] },
+  },
+  {
+    questions: ["where are my approved applications", "where are my current projects", "what does approved mean"],
+    answer: "Approved means the organization accepted the application. Open My Projects and look under Current projects. Choose Application details to see the history.",
+    links: { volunteer: [VOLUNTEER_PROJECTS] },
+  },
+  {
+    questions: ["how do i close a project", "how do i mark a project as completed", "how do i complete a project", "how do i stop accepting applications"],
+    answer: "Open My Projects, choose More next to the project and select Set as Completed. The project moves to Completed and stops accepting applications.",
+    links: { nonprofit: [ORGANIZATION_PROJECTS] },
+  },
+  {
+    questions: ["how do i reopen a project", "how do i publish a draft", "how do i publish a draft project", "how do i make a project active"],
+    answer: "Open My Projects, find the project under Drafts or Completed, choose More and select Set as Active. Volunteers can then find the project and apply.",
+    links: { nonprofit: [ORGANIZATION_PROJECTS] },
+  },
+  {
+    questions: ["can volunteers see drafts", "can volunteers see draft projects", "how do i unpublish a project", "how do i make a project a draft"],
+    answer: "Drafts are private. To take a live project out of Browse Projects, open My Projects, choose More and select Set as Draft. Volunteers cannot apply while it is a draft.",
+    links: { nonprofit: [ORGANIZATION_PROJECTS] },
+  },
+  {
+    questions: ["how do i search applicants", "how do i find an applicant", "how do i filter applicants", "can i search for an applicant by email address", "can i search applicants by email", "how do i see all applicants"],
+    answer: "Open Applicants and choose All to include every status. Filter by project or search by applicant name or project title. The search does not look up email addresses.",
+    links: { nonprofit: [APPLICANTS] },
+  },
+];
+
+function faqKey(text: string, role: AppRole) {
+  const key = text
+    .replace(/^how (?:can i|to) /, "how do i ")
+    .replace(/\blog in\b/g, "sign in")
+    .replace(/\blog out\b/g, "sign out")
+    .replace(/\borganisation\b/g, "organization");
+  // Only expand the other participant when the account can message that person.
+  const recipient = role === "volunteer" ? "an organization" : "an applicant";
+  return key.replace(`can i message ${recipient} before `, "can i message before ");
+}
+
+const FAQ_LOOKUP = new Map<string, FAQ>();
+for (const faq of FAQS) {
+  for (const question of faq.questions) FAQ_LOOKUP.set(question, faq);
+}
 
 const RULES: Rule[] = [
   {
@@ -395,8 +513,7 @@ function normalize(question: string) {
 }
 
 /** The kind of question and its keywords, or null if any word is not known. */
-function read(question: string): { ask: Ask; keywords: Set<string> } | null {
-  const text = normalize(question);
+function read(text: string): { ask: Ask; keywords: Set<string> } | null {
   if (YES_NO.test(text) || ABOUT_OTHERS.test(text)) return null;
   if (/\b(?:organi[sz]ation|nonprofit|volunteer|applicant)s (?:messages?|inbox|chats?)\b/.test(text)) return null;
   const asked = new Set<Ask>();
@@ -424,7 +541,14 @@ function fits(rule: Rule, ask: Ask, keywords: Set<string>) {
 
 /** The answer to a simple question, or null when the question should go to the AI. */
 export function quickAnswer(question: string, role: AppRole | null): QuickAnswer | null {
-  const found = role && read(question);
+  if (!role) return null;
+  const text = normalize(question);
+  const faq = FAQ_LOOKUP.get(faqKey(text, role));
+  if (faq) {
+    const links = faq.links[role];
+    return links ? { answer: faq.answer, links } : null;
+  }
+  const found = read(text);
   if (!found) return null;
   const { ask, keywords } = found;
   if ((ask === "how" || ask === "can") && ![...keywords].some((keyword) => ACTIONS.has(keyword))) return null;
@@ -436,6 +560,11 @@ export function quickAnswer(question: string, role: AppRole | null): QuickAnswer
 }
 
 /** Every answer above, so tests can check its links and wording against the real screens. */
-export const ALL_QUICK_ANSWERS = RULES.flatMap((rule) =>
-  (Object.entries(rule.answers) as [AppRole, QuickAnswer][]).map(([role, answer]) => ({ role, ...answer })),
-);
+export const ALL_QUICK_ANSWERS = [
+  ...RULES.flatMap((rule) =>
+    (Object.entries(rule.answers) as [AppRole, QuickAnswer][]).map(([role, answer]) => ({ role, ...answer })),
+  ),
+  ...FAQS.flatMap(({ answer, links }) =>
+    (Object.entries(links) as [AppRole, QuickLink[]][]).map(([role, pages]) => ({ role, answer, links: pages })),
+  ),
+];
