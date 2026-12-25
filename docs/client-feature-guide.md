@@ -14,7 +14,7 @@ Save your cause interests and skills in My Profile. Browse Projects shows active
 
 **Who:** Volunteers. **Where:** Browse Projects → project → Apply now; then My Projects.
 
-Read an active project's details, choose Apply now, answer its questions, attach the requested resume, and submit. My Projects then shows Under review, Current projects if approved, or Not selected. The Timeline shows saved steps where dates are available. For example, a submitted application first appears Under review and moves to Current projects after approval.
+Read an active project's details, choose Apply now, answer its questions, attach the requested resume, and submit. My Projects then shows Under review, Current projects if approved, or Not selected. Choose Application details to see saved steps and available dates. For example, a submitted application first appears Under review and moves to Current projects after approval.
 
 ## Publish a project and choose applicants
 

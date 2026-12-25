@@ -43,7 +43,7 @@ const QUESTION_WORDS = new Map<string, Ask>([
 
 /** Words that carry no meaning of their own here. */
 const FILLER = new Set(
-  ("a an the my our i we is are do does to for of in on at as with or and there here now this " +
+  ("a an the my our i we is are do does to for of in on at as with there here now this " +
     "please thanks hi hello hey ok want need would like").split(" "),
 );
 
@@ -63,7 +63,7 @@ const KEYWORDS = new Map<string, string>(
     profile: "profile",
     skill: "skill skills",
     interest: "interest interests",
-    resume: "resume resumes cv",
+    resume: "resume resumes résumé résumés cv",
     upload: "upload attach",
     format: "file files type types format formats",
     save: "save",
@@ -170,7 +170,7 @@ const RULES: Rule[] = [
     answers: {
       volunteer: {
         answer:
-          "Open My Projects to see applications under review, current projects and applications that were not selected. Choose Timeline next to a project to see its saved progress.",
+          "Open My Projects to see applications under review, current projects and applications that were not selected. Choose Application details next to a project to see its saved progress.",
         links: [VOLUNTEER_PROJECTS],
       },
     },
@@ -377,13 +377,19 @@ const ABOUT_OTHERS = /\b(?:can|do|does) (?:the |an? |my |our )?(?:organi[sz]atio
 function normalize(question: string) {
   return question
     .toLowerCase()
-    .replace(/['’]s\b/g, " is")
+    // Expand question words only. A possessive like "a volunteer's messages"
+    // asks about someone else's data and must not become a navigation answer.
+    .replace(/\b(what|where|how)['’]s\b/g, "$1 is")
     .split(/[^\p{L}\p{N}_]+/u)
     .filter(Boolean)
     .join(" ")
     .replace(/\bhuman services? forum\b/g, "hsf")
     // Polite openings: "Hi, can you please tell me how to apply" asks "how to apply".
-    .replace(/^(?:(?:hi|hello|hey|ok|please) )*(?:(?:can|could|would) you (?:please )?)?(?:tell|show) me /, "")
+    .replace(/^(?:(?:hi|hello|hey|ok|please) )+/, "")
+    .replace(/^(?:(?:can|could|would) you (?:please )?)?(?:tell|show) me /, "")
+    .replace(/^what does hsf stand for$/, "what is hsf")
+    // Two options for one decision. Other conjunctions can join separate questions.
+    .replace(/\b(?:approve or reject|reject or approve)\b/g, "approve")
     // "on HSF" only says where the person already is.
     .replace(/ (?:on|in) (?:the |this )?(?:hsf|website|site|app|platform)$/, "");
 }
@@ -392,6 +398,7 @@ function normalize(question: string) {
 function read(question: string): { ask: Ask; keywords: Set<string> } | null {
   const text = normalize(question);
   if (YES_NO.test(text) || ABOUT_OTHERS.test(text)) return null;
+  if (/\b(?:organi[sz]ation|nonprofit|volunteer|applicant)s (?:messages?|inbox|chats?)\b/.test(text)) return null;
   const asked = new Set<Ask>();
   const keywords = new Set<string>();
   let can = false;

@@ -80,7 +80,7 @@ Applications are grouped into three sections:
 | Current projects | Approved | The organization approved you. |
 | Not selected | Not selected | The organization decided not to move forward with your application. |
 
-Each card shows Application progress. Choose Show timeline to see saved steps and any available dates, a link to the project page while it is still open, and Open conversation if one exists. Decision history, including reversals, needs the milestone service (issue #96).
+Choose Application details to see saved steps and any available dates. Use View Project while the project is still open and View messages if a conversation exists. Decision history, including reversals, needs the milestone service (issue #96).
 
 When notification delivery is configured, the platform sends the decision to your login email. An approval email includes the organization's contact email only if the organization shares it.
 
