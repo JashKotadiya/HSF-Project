@@ -6,13 +6,15 @@ import { FunctionsHttpError } from "@supabase/supabase-js";
 import supabase from "@/lib/supabase";
 import { useAuth } from "@/components/auth/AuthProvider";
 import CardSurface from "@/components/ui/CardSurface";
+import { quickAnswer } from "@/lib/help/quickAnswers";
 
 const MAX_QUESTION_LENGTH = 500;
 const UNAVAILABLE = "The help assistant isn't available right now. Please try again later.";
 
 type HelpLink = { label: string; path: string };
 type Outcome =
-  | { kind: "answer"; supported: boolean; answer: string; links: HelpLink[] }
+  /** `quickFor` is the question that was answered from the guide, without the AI. */
+  | { kind: "answer"; supported: boolean; answer: string; links: HelpLink[]; quickFor?: string }
   | { kind: "error"; message: string };
 
 /**
@@ -63,7 +65,8 @@ function LinkList({ title, links }: { title: string; links: HelpLink[] }) {
 /**
  * PROTOTYPE (issue #106): an AI assistant that explains how to use HSF. It is read-only:
  * it cannot message anyone, apply, approve, or change an account, and it is sent only the
- * typed question (see supabase/functions/help-assistant).
+ * typed question (see supabase/functions/help-assistant). Simple questions never reach it:
+ * they are answered here from fixed wording (see lib/help/quickAnswers).
  */
 export default function HelpAssistant({ compact = false, questionId = "help-question" }: { compact?: boolean; questionId?: string }) {
   const { loading, user, role } = useAuth();
@@ -95,8 +98,20 @@ export default function HelpAssistant({ compact = false, questionId = "help-ques
     );
   };
 
-  const ask = async () => {
+  const ask = () => {
     if (!mine || !trimmed || pending.current === mine.token) return;
+    const quick = quickAnswer(trimmed, role);
+    if (!quick) return askAI(trimmed);
+    const { token } = mine;
+    setSession((previous) =>
+      previous && previous.token === token
+        ? { ...previous, outcome: { kind: "answer", supported: true, ...quick, quickFor: trimmed } }
+        : previous,
+    );
+  };
+
+  const askAI = async (asked: string) => {
+    if (!mine || pending.current === mine.token) return;
     const { token } = mine;
     // Changes only the session this question was asked in.
     const update = (apply: (current: Session) => Session) =>
@@ -104,7 +119,7 @@ export default function HelpAssistant({ compact = false, questionId = "help-ques
     pending.current = token;
     update((current) => ({ ...current, asking: true, outcome: null }));
 
-    const { data, error } = await supabase.functions.invoke("help-assistant", { body: { question: trimmed } });
+    const { data, error } = await supabase.functions.invoke("help-assistant", { body: { question: asked } });
     if (pending.current === token) pending.current = null;
     const finish = (result: Outcome) => update((current) => ({ ...current, asking: false, outcome: result }));
 
@@ -156,11 +171,12 @@ export default function HelpAssistant({ compact = false, questionId = "help-ques
           <span className="hsf-pill">Prototype</span>
         </div>
         <p className="text-sm text-[rgba(26,26,26,0.62)]">
-          Ask how to use Human Service Forum. Answers are written by an AI from our help guide and can be wrong.
+          Ask how to use Human Service Forum. Common questions are answered straight from our help guide. Other answers
+          are written by an AI from the same guide and can be wrong.
         </p>
         <p className="text-sm text-[rgba(26,26,26,0.62)]">
-          Your question is sent to Google&apos;s Gemini service to write the answer. Don&apos;t include personal information,
-          passwords or private messages. This assistant can&apos;t send messages, apply to projects, approve applicants or
+          Other questions are sent to Google&apos;s Gemini service to write the answer. Don&apos;t include personal
+          information, passwords or private messages. This assistant can&apos;t send messages, apply to projects, approve applicants or
           change your account.
         </p>
 
@@ -190,6 +206,14 @@ export default function HelpAssistant({ compact = false, questionId = "help-ques
             <>
               <p className="whitespace-pre-wrap text-sm text-[#1A1A1A]">{outcome.answer}</p>
               <LinkList title="Related pages" links={outcome.links} />
+              {outcome.quickFor && (
+                <p className="text-sm text-[rgba(26,26,26,0.62)]">
+                  Answered from the help guide, without AI. Not what you meant?{" "}
+                  <button type="button" onClick={() => askAI(outcome.quickFor!)} className="hsf-link">
+                    Ask the AI instead
+                  </button>
+                </p>
+              )}
               {(!outcome.supported || outcome.links.length === 0) && <LinkList title="Where to go next" links={quickLinks} />}
             </>
           )}
