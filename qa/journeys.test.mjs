@@ -34,8 +34,8 @@ after(async () => {
   await app?.close();
 });
 
-async function fixture(t, role, path) {
-  const user = { id, email: role + "@example.test", user_metadata: { role }, app_metadata: {} };
+async function fixture(t, role, path, { newOrganization = false, staff = false } = {}) {
+  const user = { id, email: role + "@example.test", email_confirmed_at: date, user_metadata: { role }, app_metadata: { hsf_impact_admin: staff } };
   const session = { user, access_token: "qa-only", refresh_token: "qa", expires_at: Date.now()/1000 + 3600 };
   const context = await browser.newContext({
     viewport: { width: 375, height: 740 }, serviceWorkers: "block",
@@ -64,6 +64,17 @@ async function fixture(t, role, path) {
       case "user": return reply(user);
       case "profiles": return reply(request.headers().accept?.includes("object") ? { role } : [{ role }]);
       case "get_project_outcome_metrics": return reply({ code: "42501" }, 403);
+      case "my_organization_review_permissions": return reply({ reviewer: staff, admin: false, registration: newOrganization });
+      case "my_organization_registration": return reply({ enabled: true, can_manage: !newOrganization, request: null });
+      case "list_organization_requests": return reply([{ user_id: project, organization_name: "QA Center", submitted_at: date }]);
+      case "get_organization_request": return reply({
+        user_id: project, organization_name: "QA Center", submitted_at: date, status: data.decision ?? "pending",
+        revision: 1, needs_review: !data.decision, decisions: [], organizer_name: "QA Staff", work_email: "qa@example.test",
+        public_reference: "https://example.test", description: "Volunteers tutor local students.",
+      });
+      case "decide_organization_request":
+        data.decision = request.postDataJSON().p_status;
+        return reply(null);
       case "list_conversations":
       case "get_application_conversation": return reply([conversation]);
       case "applications": return reply([{ id: application, project_id: project, status: data.status, created_at: date, viewed_at: date }]);
@@ -84,6 +95,26 @@ async function fixture(t, role, path) {
   if (role) await page.locator("[data-tour-offer]").getByText("Skip", { exact: true }).click();
   return { page, context, data };
 }
+
+test("only new organizations are redirected to registration", async t => {
+  const { page } = await fixture(t, "nonprofit", "/nonprofit/dashboard", { newOrganization: true });
+  await page.getByRole("button", { name: "Submit for review" }).waitFor();
+  assert.equal(new URL(page.url()).pathname, "/nonprofit/registration");
+  const existing = await fixture(t, "nonprofit", "/nonprofit/dashboard");
+  await existing.page.getByRole("heading", { name: "My Projects", exact: true }).first().waitFor();
+  assert.equal(await existing.page.getByRole("link", { name: "Registration" }).count(), 0);
+});
+
+test("HSF staff see the checks and approve from the review queue", async t => {
+  const { page, data } = await fixture(t, "volunteer", "/staff/organization-review", { staff: true });
+  await page.getByText("Organizer authority.", { exact: true }).waitFor();
+  await page.getByRole("link", { name: "QA Center" }).click();
+  await page.getByText("Volunteer work.", { exact: true }).waitFor();
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button", { name: "Save decision" }).click();
+  await page.getByText(/Decision saved/).waitFor();
+  assert.equal(data.decision, "approved");
+});
 
 for (const role of ["nonprofit", "volunteer"]) {
   test(role + " can switch between drafts and use full pages", async t => {

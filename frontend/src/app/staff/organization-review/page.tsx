@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import PageHeader from "@/components/layout/PageHeader";
+import OrganizationReviewCriteria from "@/components/OrganizationReviewCriteria";
 import { loginPathFor } from "@/lib/returnPath";
 import {
   getOrganizationReviewPermissions, listOrganizationRequests, organizationStatusLabel,
@@ -80,6 +81,7 @@ export default function OrganizationReviewQueue() {
         <p role="alert">{current.error}</p>
         <button className="application-action application-action-secondary" onClick={() => setAttempt(attempt + 1)}>Try again</button>
       </>}
+      {hasQueueAccess && <OrganizationReviewCriteria />}
       {hasQueueAccess &&
         <label className="flex items-center gap-3 font-semibold">Filter by status
           <select className="rounded-lg border border-[#AEC0CF] bg-white px-3 py-2" value={filter}
@@ -107,6 +109,7 @@ export default function OrganizationReviewQueue() {
       </>}
       {user && current?.admin && <section className="hsf-card space-y-3 p-5" aria-label="Reviewer access">
         <h2 className="text-lg font-semibold">Reviewer access</h2>
+        <p>Everyone with HSF Impact access can review requests. These controls manage additional reviewers. Revoking a separate grant leaves HSF Impact access in place.</p>
         <p className="text-sm">Use the reviewer’s account ID from the Supabase Auth user list.</p>
         <form onSubmit={updateAccess}>
           <fieldset disabled={saving} className="flex flex-wrap items-end gap-3">
