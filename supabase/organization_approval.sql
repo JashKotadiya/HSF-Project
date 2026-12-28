@@ -182,13 +182,16 @@ $$;
 create or replace function public.my_organization_review_permissions()
 returns jsonb language sql stable security definer set search_path = '' as $$
   -- Use the current server-managed staff grant, never signup metadata or a cached JWT.
+  with staff as (
+    select exists (select 1 from auth.users where id = auth.uid() and raw_app_meta_data->'hsf_impact_admin' = 'true'::jsonb) as impact
+  )
   select jsonb_build_object(
-    'reviewer', exists (select 1 from public.organization_review_staff where user_id = auth.uid())
-      or exists (select 1 from auth.users where id = auth.uid() and raw_app_meta_data->'hsf_impact_admin' = 'true'::jsonb),
+    'impact', staff.impact,
+    'reviewer', staff.impact or exists (select 1 from public.organization_review_staff where user_id = auth.uid()),
     'admin', exists (select 1 from public.organization_review_staff where user_id = auth.uid() and is_admin),
     'registration', exists (select 1 from public.organization_review_rollout)
       and not exists (select 1 from public.organization_legacy_access where user_id = auth.uid())
-  );
+  ) from staff;
 $$;
 
 create or replace function public.list_organization_requests(p_filter text, p_offset integer default 0)

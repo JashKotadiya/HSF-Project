@@ -20,7 +20,7 @@
 - **Response coverage:** projects with a Yes or No answer, out of all completed projects.
 - **Awaiting response:** completed projects minus responses.
 
-`get_project_outcome_metrics()` in `supabase/project_outcomes.sql` returns the counts. HSF staff see them at `/impact`.
+`get_project_outcome_metrics()` in `supabase/project_outcomes.sql` returns the counts. HSF staff see them at `/admin/impact`.
 
 ## Inputs
 

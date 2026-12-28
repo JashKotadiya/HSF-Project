@@ -206,6 +206,7 @@ test('the rollout exempts only existing organizations and current HSF staff can 
     assert.equal((await status(db)).can_manage, false);
     assert.equal((await permissions()).registration, true);
     assert.equal((await permissions()).reviewer, false);
+    assert.equal((await permissions()).impact, false);
     await assert.rejects(seedProject(db, organizer), forbidden);
     await register(db);
   });
@@ -213,6 +214,7 @@ test('the rollout exempts only existing organizations and current HSF staff can 
   await as(db, organizer, () => assert.rejects(decision(db, 1, 'approved'), forbidden));
   await as(db, impact, async () => {
     assert.equal((await permissions()).reviewer, true);
+    assert.equal((await permissions()).impact, true);
     assert.equal((await permissions()).admin, false);
     await assert.rejects(manageReviewer(db, true), forbidden);
     assert.equal((await db.query("SELECT * FROM public.list_organization_requests('pending')")).rows.length, 1);

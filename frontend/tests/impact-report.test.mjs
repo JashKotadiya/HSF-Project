@@ -6,7 +6,7 @@ const auth = { user: { id: 'staff-1' }, role: 'nonprofit', loading: false };
 const counts = (completed_projects, responses_received, useful_outcomes) => json({ completed_projects, responses_received, useful_outcomes });
 
 async function open(t, respond) {
-  const ui = mount(t, 'app/impact/page.tsx', {
+  const ui = mount(t, 'app/admin/impact/page.tsx', {
     auth,
     fetch: request => {
       if (request.url.pathname.endsWith('/rpc/get_project_outcome_metrics')) return respond();

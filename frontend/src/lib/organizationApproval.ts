@@ -69,7 +69,9 @@ export async function saveOrganizationRegistration(details: OrganizationDetails,
   if (error) throw error;
 }
 
-export async function getOrganizationReviewPermissions(): Promise<{ reviewer: boolean; admin: boolean; registration: boolean }> {
+export type StaffAccess = { reviewer: boolean; impact: boolean; admin: boolean; registration: boolean };
+
+export async function getOrganizationReviewPermissions(): Promise<StaffAccess> {
   const { data, error } = await supabase.rpc("my_organization_review_permissions");
   if (error) throw error;
   return data;

@@ -96,9 +96,9 @@ Open **Help** for common questions and answers. The **AI help** box can answer q
 
 ![Common questions on the Help page](images/help-questions-screen.png)
 
-HSF Impact staff can open **Organization Review**. Check the public listing, the organizer’s authority and the volunteer work described. Approve when all three checks pass. When declining, include a reason the organizer can act on. Keep private details in **Internal notes**. Ask another staff member to review your own request.
+Staff sign in with their own HSF account and choose **Admin site** in the main menu. Open **Organization review** to see new requests. Check the public listing, the organizer’s authority and the volunteer work described. Approve when all three checks pass. When declining, include a reason the organizer can act on. Keep private details in **Internal notes**. Ask another staff member to review your own request.
 
-People approved for HSF reporting also see **HSF Impact** in the top menu. Its current report counts completed projects where the organization answered **Yes** to receiving something useful. It also shows how many organizations answered and how many have not answered. An unanswered project is unknown, not a **No**. This is a self-reported project count. It does not include consultations, volunteer hours, or a dollar value. HSF still needs to confirm whether this is the measure it wants to use officially.
+Reporting staff can also choose **HSF Impact** in the admin site. Its current report counts completed projects where the organization answered **Yes** to receiving something useful. It also shows how many organizations answered and how many have not answered. An unanswered project is unknown, not a **No**. This is a self-reported project count. It does not include consultations, volunteer hours, or a dollar value. HSF still needs to confirm whether this is the measure it wants to use officially.
 
 ## If something does not work
 
