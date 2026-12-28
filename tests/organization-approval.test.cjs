@@ -69,7 +69,8 @@ async function fixture(t, preserveExisting = true) {
   await addAccount(impact, 'impact@example.test', 'volunteer');
   await addAccount(admin, 'admin@example.test', 'volunteer');
   await db.query('INSERT INTO public.organization_review_staff VALUES ($1, true)', [admin]);
-  await db.query('SELECT public.activate_organization_approval($1)', [preserveExisting]);
+  if (preserveExisting) await db.exec(sql('activate_organization_approval.sql'));
+  else await db.query('SELECT public.activate_organization_approval(false)');
   await addAccount(organizer, 'organizer@example.test', 'nonprofit');
   await addAccount(unverified, 'unverified@example.test', 'nonprofit', false);
   return db;
@@ -148,6 +149,42 @@ test('registration, reviewer permissions, decisions and corrections use separate
   await as(db, reviewer, async () => assert.rejects(db.query('SELECT public.get_organization_request($1)', [organizer]), forbidden));
   const jobs = await asRole(db, 'service_role', '', () => db.query('SELECT * FROM public.claim_notification_email_jobs()'));
   assert.deepEqual(jobs.rows.map(({ recipient_id, decision_status }) => [recipient_id, decision_status]), [[organizer, 'approved']]);
+});
+
+test('the rollout exempts only existing organizations and current HSF staff can approve others', async t => {
+  const db = await fixture(t);
+  await db.exec(sql('activate_organization_approval.sql'));
+  const permissions = async () => (await db.query('SELECT public.my_organization_review_permissions() AS value')).rows[0].value;
+  await as(db, legacy, async () => {
+    assert.equal((await status(db)).can_manage, true);
+    assert.equal((await permissions()).registration, false);
+    await assert.rejects(register(db, 'legacy@example.test'), forbidden);
+  });
+  await db.query(`UPDATE auth.users SET raw_user_meta_data = raw_user_meta_data || '{"hsf_impact_admin":true}'::jsonb WHERE id=$1`, [organizer]);
+  await as(db, organizer, async () => {
+    assert.equal((await status(db)).can_manage, false);
+    assert.equal((await permissions()).registration, true);
+    assert.equal((await permissions()).reviewer, false);
+    await assert.rejects(seedProject(db, organizer), forbidden);
+    await register(db);
+  });
+  await db.query(`UPDATE auth.users SET raw_app_meta_data='{"hsf_impact_admin":true}' WHERE id IN ($1,$2)`, [impact, organizer]);
+  await as(db, organizer, () => assert.rejects(decision(db, 1, 'approved'), forbidden));
+  await as(db, impact, async () => {
+    assert.equal((await permissions()).reviewer, true);
+    assert.equal((await permissions()).admin, false);
+    await assert.rejects(manageReviewer(db, true), forbidden);
+    assert.equal((await db.query("SELECT * FROM public.list_organization_requests('pending')")).rows.length, 1);
+    const detail = (await db.query('SELECT public.get_organization_request($1) AS value', [organizer])).rows[0].value;
+    await decision(db, detail.revision, 'approved');
+  });
+  await as(db, organizer, () => seedProject(db, organizer));
+  await db.query("UPDATE auth.users SET raw_app_meta_data='{}' WHERE id=$1", [impact]);
+  await as(db, impact, async () => {
+    assert.equal((await permissions()).reviewer, false);
+    await assert.rejects(db.query('SELECT public.get_organization_request($1)', [organizer]), forbidden);
+    await assert.rejects(decision(db, 1, 'approved'), forbidden);
+  });
 });
 
 test('the rollout preserves listings and restricts organization actions until approved', async (t) => {

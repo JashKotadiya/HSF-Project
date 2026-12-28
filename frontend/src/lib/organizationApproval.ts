@@ -50,6 +50,9 @@ type Registration = { enabled: boolean; can_manage: boolean; request: Organizati
 
 export async function getOrganizationRegistration(): Promise<Registration> {
   const { data, error } = await supabase.rpc("my_organization_registration");
+  // A frontend deployed ahead of the SQL can still render the existing dashboard.
+  // All writes remain subject to database policies. Other errors block the dashboard.
+  if (error?.code === "PGRST202") return { enabled: false, can_manage: true, request: null };
   if (error) throw error;
   return data;
 }
@@ -66,7 +69,7 @@ export async function saveOrganizationRegistration(details: OrganizationDetails,
   if (error) throw error;
 }
 
-export async function getOrganizationReviewPermissions(): Promise<{ reviewer: boolean; admin: boolean }> {
+export async function getOrganizationReviewPermissions(): Promise<{ reviewer: boolean; admin: boolean; registration: boolean }> {
   const { data, error } = await supabase.rpc("my_organization_review_permissions");
   if (error) throw error;
   return data;

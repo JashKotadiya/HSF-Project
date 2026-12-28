@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import PageHeader from "@/components/layout/PageHeader";
+import OrganizationReviewCriteria from "@/components/OrganizationReviewCriteria";
 import { loginPathFor } from "@/lib/returnPath";
 import { decideOrganizationRequest, getOrganizationRequest, organizationStatusLabel, type OrganizationReview } from "@/lib/organizationApproval";
 
@@ -84,6 +85,8 @@ export default function OrganizationReviewDetail() {
             <div><dt className="font-semibold">Organizer</dt><dd>{request.organizer_name} · {request.work_email}</dd></div>
           </dl>
         </section>
+        {request.needs_review && <OrganizationReviewCriteria />}
+        {request.needs_review && request.user_id === user?.id && <p>Another staff member must review your registration.</p>}
         {request.needs_review && request.user_id !== user?.id && <section className="hsf-card p-5">
           <h2 className="mb-3 text-lg font-semibold">Record a decision</h2>
           <form onSubmit={submit}>

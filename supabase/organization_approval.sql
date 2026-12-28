@@ -122,6 +122,7 @@ declare
   existing public.organization_requests;
 begin
   if not exists (select 1 from public.organization_review_rollout)
+    or exists (select 1 from public.organization_legacy_access where user_id = caller)
     or not exists (
       select 1 from public.profiles p where p.id = caller
       and lower(p.role::text) in ('nonprofit', 'organization', 'org')
@@ -180,10 +181,14 @@ $$;
 
 create or replace function public.my_organization_review_permissions()
 returns jsonb language sql stable security definer set search_path = '' as $$
-  select coalesce((
-    select jsonb_build_object('reviewer', true, 'admin', s.is_admin)
-    from public.organization_review_staff s where s.user_id = auth.uid()
-  ), jsonb_build_object('reviewer', false, 'admin', false));
+  -- Use the current server-managed staff grant, never signup metadata or a cached JWT.
+  select jsonb_build_object(
+    'reviewer', exists (select 1 from public.organization_review_staff where user_id = auth.uid())
+      or exists (select 1 from auth.users where id = auth.uid() and raw_app_meta_data->'hsf_impact_admin' = 'true'::jsonb),
+    'admin', exists (select 1 from public.organization_review_staff where user_id = auth.uid() and is_admin),
+    'registration', exists (select 1 from public.organization_review_rollout)
+      and not exists (select 1 from public.organization_legacy_access where user_id = auth.uid())
+  );
 $$;
 
 create or replace function public.list_organization_requests(p_filter text, p_offset integer default 0)
@@ -191,7 +196,7 @@ returns table(user_id uuid, organization_name text, status text, needs_review bo
   submitted_at timestamptz, reviewer_email text)
 language plpgsql stable security definer set search_path = '' as $$
 begin
-  if not exists (select 1 from public.organization_review_staff s where s.user_id = auth.uid()) then
+  if (public.my_organization_review_permissions()->'reviewer') is distinct from 'true'::jsonb then
     raise exception 'Organization reviewer access is required' using errcode = '42501';
   end if;
   if p_filter is null or p_filter not in ('pending', 'approved', 'declined') then
@@ -210,7 +215,7 @@ $$;
 create or replace function public.get_organization_request(p_user uuid)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 begin
-  if not exists (select 1 from public.organization_review_staff where user_id = auth.uid()) then
+  if (public.my_organization_review_permissions()->'reviewer') is distinct from 'true'::jsonb then
     raise exception 'Organization reviewer access is required' using errcode = '42501';
   end if;
   return (
@@ -235,6 +240,9 @@ declare
   decision_time timestamptz := now();
 begin
   perform 1 from public.organization_review_staff where user_id = reviewer for share;
+  if not found then
+    perform 1 from auth.users where id = reviewer and raw_app_meta_data->'hsf_impact_admin' = 'true'::jsonb for share;
+  end if;
   if not found or reviewer = p_user then
     raise exception 'A separate authorized reviewer must decide this request' using errcode = '42501';
   end if;
