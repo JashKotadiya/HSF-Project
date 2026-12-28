@@ -79,6 +79,7 @@ export function mount(t, filename, options) {
     const exported = {};
     vm.runInNewContext(compiled, {
       exports: exported, console, Error, Date,
+      process: { env: options.env ?? {} },
       document: options.document,
       window: {
         ...options.windowExtras,

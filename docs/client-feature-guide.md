@@ -14,7 +14,7 @@ Save your cause interests and skills in My Profile. Browse Projects shows active
 
 **Who:** Volunteers. **Where:** Browse Projects → project → Apply now; then My Projects.
 
-Read an active project's details, choose Apply now, answer its questions, attach the requested resume, and submit. My Projects then shows Under review, Current projects if approved, or Not selected. The Timeline shows saved steps where dates are available. For example, a submitted application first appears Under review and moves to Current projects after approval.
+Read an active project's details, choose Apply now, answer its questions, attach the requested resume, and submit. My Projects then shows Under review, Current projects if approved, or Not selected. Choose Application details to see saved steps and available dates. For example, a submitted application first appears Under review and moves to Current projects after approval.
 
 ## Publish a project and choose applicants
 
@@ -38,6 +38,6 @@ After finishing work, the organization sets the project to Completed and uses Re
 
 **Who:** Everyone signed in. **Where:** Help, Tour & help, or the AI Assistant tab in Messages & AI.
 
-Help has common questions. Tour & help points out the main controls. The AI assistant answers website-use questions from the help guide, but its answers can be wrong. Do not enter private information. It cannot change an account, application, project, or message.
+Help has common questions. Tour & help points out the main controls. The AI assistant answers simple website-use questions straight from the help guide. Other questions go to the AI, and its answers can be wrong. Do not enter private information. It cannot change an account, application, project, or message.
 
 ![The larger AI assistant on the Help page](images/full-ai-help-screen.png)

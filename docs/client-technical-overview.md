@@ -16,7 +16,7 @@ Supabase Auth sends magic links and password reset links. The Gmail relay handle
 | FastAPI | Runs Python project endpoints | Keeps server-side project functions available. |
 | Supabase | Holds accounts, records, and uploaded files | Provides the shared data and access rules. |
 | Supabase Edge Functions and Gmail relay | Send application and decision email, once configured | Lets the site send notification email. |
-| Google Gemini | Answers optional help questions | Gives visitors another way to find website guidance. |
+| Google Gemini | Answers help questions that the built-in quick answers do not cover | Gives visitors another way to find website guidance. |
 
 ## Accounts and renewals to record before launch
 
