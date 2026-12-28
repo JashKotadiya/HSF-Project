@@ -19,12 +19,9 @@ export const metadata = {
     'Human Service Forum - Professional community for human services.',
 };
 
-import Navbar from "@/components/layout/Navbar";
+import SiteShell from "@/components/layout/SiteShell";
 import AuthProvider from "@/components/auth/AuthProvider";
-import MessagingDock from "@/components/messaging/MessagingDock";
 import PushAccountSync from "@/components/notifications/PushAccountSync";
-import TutorialHost from "@/components/tutorial/TutorialHost";
-import ApplicationUpdateBanners from "@/components/applications/ApplicationUpdateBanners";
 
 export default function RootLayout({
   children,
@@ -36,11 +33,7 @@ export default function RootLayout({
       <body className="antialiased">
         <AuthProvider>
           <PushAccountSync />
-          <Navbar />
-          <ApplicationUpdateBanners />
-          {children}
-          <MessagingDock />
-          <TutorialHost />
+          <SiteShell>{children}</SiteShell>
         </AuthProvider>
       </body>
     </html>

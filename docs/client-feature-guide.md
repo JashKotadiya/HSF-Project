@@ -32,7 +32,7 @@ Choose New message and an application to start a conversation. Both sides can wr
 
 **Who:** Organizations record outcomes; approved HSF staff read the report.
 
-After finishing work, the organization sets the project to Completed and uses Report outcome to answer whether it delivered something useful. HSF staff with access see HSF Impact in the top menu. It counts completed projects with a Yes answer and shows how many projects have no answer. A missing answer is unknown. This is a self-reported count, and HSF has not yet confirmed it as its official measure.
+After finishing work, the organization sets the project to Completed and uses Report outcome to answer whether it delivered something useful. Reporting staff choose **Admin site** and then **HSF Impact**. It counts completed projects with a Yes answer and shows how many projects have no answer. A missing answer is unknown. This is a self-reported count, and HSF has not yet confirmed it as its official measure.
 
 ## Get help
 

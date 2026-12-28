@@ -34,7 +34,7 @@ after(async () => {
   await app?.close();
 });
 
-async function fixture(t, role, path, { newOrganization = false, staff = false } = {}) {
+async function fixture(t, role, path, { newOrganization = false, staff = false, reviewer = staff } = {}) {
   const user = { id, email: role + "@example.test", email_confirmed_at: date, user_metadata: { role }, app_metadata: { hsf_impact_admin: staff } };
   const session = { user, access_token: "qa-only", refresh_token: "qa", expires_at: Date.now()/1000 + 3600 };
   const context = await browser.newContext({
@@ -45,7 +45,7 @@ async function fixture(t, role, path, { newOrganization = false, staff = false }
   });
   context.setDefaultTimeout(5000);
   t.after(() => context.close());
-  const data = { events: [], status: "approved", historyFailure: false, closed: true };
+  const data = { events: [], status: "approved", historyFailure: false, closed: true, staff, reviewer, queueReads: 0 };
   const conversation = {
     application_id: application, project_id: project, project_title: title,
     conversation_id: "40000000-0000-4000-8000-000000000004",
@@ -63,10 +63,14 @@ async function fixture(t, role, path, { newOrganization = false, staff = false }
     switch (url.pathname.split("/").at(-1)) {
       case "user": return reply(user);
       case "profiles": return reply(request.headers().accept?.includes("object") ? { role } : [{ role }]);
-      case "get_project_outcome_metrics": return reply({ code: "42501" }, 403);
-      case "my_organization_review_permissions": return reply({ reviewer: staff, admin: false, registration: newOrganization });
+      case "get_project_outcome_metrics": return data.staff
+        ? reply({ completed_projects: 5, responses_received: 3, useful_outcomes: 2 })
+        : reply({ code: "42501" }, 403);
+      case "my_organization_review_permissions": return reply({ reviewer: data.reviewer, impact: data.staff, admin: false, registration: newOrganization });
       case "my_organization_registration": return reply({ enabled: true, can_manage: !newOrganization, request: null });
-      case "list_organization_requests": return reply([{ user_id: project, organization_name: "QA Center", submitted_at: date }]);
+      case "list_organization_requests":
+        data.queueReads++;
+        return reply([{ user_id: project, organization_name: "QA Center", submitted_at: date }]);
       case "get_organization_request": return reply({
         user_id: project, organization_name: "QA Center", submitted_at: date, status: data.decision ?? "pending",
         revision: 1, needs_review: !data.decision, decisions: [], organizer_name: "QA Staff", work_email: "qa@example.test",
@@ -92,7 +96,9 @@ async function fixture(t, role, path, { newOrganization = false, staff = false }
   });
   const page = await context.newPage();
   await page.goto(origin + path);
-  if (role) await page.locator("[data-tour-offer]").getByText("Skip", { exact: true }).click();
+  if (role && !path.startsWith("/admin") && !path.startsWith("/staff/") && path !== "/impact") {
+    await page.locator("[data-tour-offer]").getByText("Skip", { exact: true }).click();
+  }
   return { page, context, data };
 }
 
@@ -106,7 +112,11 @@ test("only new organizations are redirected to registration", async t => {
 });
 
 test("HSF staff see the checks and approve from the review queue", async t => {
-  const { page, data } = await fixture(t, "volunteer", "/staff/organization-review", { staff: true });
+  const { page, data } = await fixture(t, "nonprofit", "/nonprofit/dashboard", { staff: true });
+  await page.getByRole("link", { name: "Admin site" }).click();
+  await page.getByRole("heading", { name: "Staff overview" }).waitFor();
+  assert.equal(await page.locator(launcher).count(), 0);
+  await page.getByRole("link", { name: /Open review queue/ }).click();
   await page.getByText("Organizer authority.", { exact: true }).waitFor();
   await page.getByRole("link", { name: "QA Center" }).click();
   await page.getByText("Volunteer work.", { exact: true }).waitFor();
@@ -114,11 +124,36 @@ test("HSF staff see the checks and approve from the review queue", async t => {
   await page.getByRole("button", { name: "Save decision" }).click();
   await page.getByText(/Decision saved/).waitFor();
   assert.equal(data.decision, "approved");
+  await page.getByRole("link", { name: "HSF Impact", exact: true }).click();
+  await page.getByText("Confirmed useful outcomes", { exact: true }).waitFor();
+  await page.getByRole("link", { name: "Back to HSF" }).click();
+  await page.waitForURL(origin + "/nonprofit/dashboard");
+});
+
+test("admin routes require staff permission on direct visits, legacy links and after revocation", async t => {
+  const guest = await fixture(t, null, "/admin");
+  assert.equal(await guest.page.getByRole("link", { name: "Sign in" }).getAttribute("href"), "/?next=%2Fadmin");
+  const ordinary = await fixture(t, "volunteer", "/volunteer/projects");
+  assert.equal(await ordinary.page.getByRole("link", { name: "Admin site" }).count(), 0);
+  await ordinary.page.goto(origin + "/staff/organization-review");
+  await ordinary.page.getByText(/does not have access/).waitFor();
+  assert.equal(ordinary.data.queueReads, 0);
+  const limited = await fixture(t, "volunteer", "/admin", { reviewer: true });
+  await limited.page.getByRole("link", { name: /Open review queue/ }).waitFor();
+  assert.equal(await limited.page.getByText("HSF Impact").count(), 0);
+  await limited.page.goto(origin + "/impact");
+  await limited.page.getByText(/does not have access/).waitFor();
+  const { page, data } = await fixture(t, "volunteer", "/admin/organizations", { staff: true });
+  await page.getByText("QA Center").waitFor();
+  data.staff = data.reviewer = false;
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.getByText(/does not have access/).waitFor();
+  assert.equal(await page.getByText("QA Center").count(), 0);
 });
 
 for (const role of ["nonprofit", "volunteer"]) {
   test(role + " can switch between drafts and use full pages", async t => {
-    const { page } = await fixture(t, role, "/impact");
+    const { page } = await fixture(t, role, role === "volunteer" ? "/volunteer/projects" : "/nonprofit/dashboard");
     const button = page.locator(launcher);
     await page.getByRole("button", { name: /2 unread messages/ }).click();
     const panel = page.locator("#communication-panel");
@@ -163,7 +198,7 @@ test("updates replace past decisions, sync dismissal and link to the correct his
   await timeline.getByText(/project is closed/).waitFor();
   assert.match(await timeline.innerText(), /decision date isn't available/i);
   const other = await context.newPage();
-  await other.goto(origin + "/impact");
+  await other.goto(origin + "/volunteer/projects");
   await other.locator(launcher).waitFor();
   for (const [kind, status, text] of [
     ["viewed", "pending", "organization viewed"],
@@ -196,7 +231,7 @@ test("updates replace past decisions, sync dismissal and link to the correct his
 });
 
 test("a failed poll recovers without duplicate banners or stealing focus", async t => {
-  const { page, data } = await fixture(t, "volunteer", "/impact");
+  const { page, data } = await fixture(t, "volunteer", "/volunteer/projects");
   await page.waitForFunction(k => localStorage.getItem(k), key);
   await page.locator(launcher).focus();
   const first = { event_id: "1", application_id: application, project_title: title, kind: "viewed", status: "pending" };

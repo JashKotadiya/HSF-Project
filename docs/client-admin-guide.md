@@ -8,8 +8,21 @@ This guide separates tasks available on the website from tasks that require the 
 | --- | --- |
 | Volunteer | Own profile and applications, active projects, and eligible conversations. |
 | Organization | Own settings and projects, applicants to its projects, and eligible conversations. |
-| HSF reporting staff | Their regular account pages plus HSF Impact, after a trusted administrator grants access. |
+| HSF reporting staff | Admin site, organization review and HSF Impact, plus their regular account pages. |
+| Additional organization reviewer | Admin site and organization review only, plus their regular account pages. |
 | Technical administrator | Supabase and hosting controls, depending on account permissions. This is outside the website. |
+
+## Sign in to the admin site
+
+Sign in to HSF with your own account email and password. Choose **Admin site** in the top menu or visit `/admin`. Choose **Organization review** to check a registration and record a decision. Reporting staff can also choose **HSF Impact** for project results. Use **Back to HSF** to return to your regular dashboard. **Sign out** ends the session for both areas.
+
+If you do not see the button, ask the technical administrator to check your account. Sharing the URL does not grant access. Self-registration as a volunteer or an organization gives no staff permissions.
+
+## Grant or remove staff access
+
+The technical administrator should verify the employee and match the employee's email to their Supabase Auth user ID. For reporting and review, set the boolean `hsf_impact_admin` in that account's server-managed app metadata. Preserve all other metadata. Remove the grant when the person leaves. Reapply `supabase/organization_approval.sql` when upgrading so the permission check includes both tools.
+
+For review alone, a review administrator can grant access by account ID in **Organization review**. To remove all access, check both grants. See the [organization approval guide](organization-approval.md). Never share passwords or put staff credentials in the website code.
 
 ## Add or remove a user
 
