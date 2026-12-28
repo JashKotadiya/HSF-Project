@@ -1,4 +1,5 @@
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException
@@ -14,18 +15,40 @@ import re
 _BACKEND_DIR = Path(__file__).resolve().parent
 load_dotenv(_BACKEND_DIR / ".env")
 
+
+def frontend_origins(setting: str | None) -> list[str]:
+    """Use explicit origins on hosted instances instead of the local defaults."""
+    if setting is None:
+        return [
+            "http://localhost:3000",
+            "http://localhost:3001",
+            "http://127.0.0.1:3000",
+            "http://127.0.0.1:3001",
+            "http://192.168.86.1:3000",
+            "http://192.168.86.1:3001",
+        ]
+    origins = []
+    for entry in setting.split(","):
+        origin = entry.strip()
+        try:
+            url = urlsplit(origin)
+            if (
+                url.scheme not in ("https", "http") or not url.hostname
+                or url.username is not None or url.port == 0 or url.netloc.endswith(":")
+                or url.path not in ("", "/") or re.search(r"[\s*?#\\]", origin)
+            ):
+                raise ValueError
+        except ValueError:
+            raise RuntimeError("HSF_FRONTEND_ORIGINS must contain comma-separated HTTP(S) origins") from None
+        origins.append(origin.removesuffix("/"))
+    return origins
+
+
 app = FastAPI(title="Volunteer Discovery API")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://localhost:3001",
-        "http://127.0.0.1:3000",
-        "http://127.0.0.1:3001",
-        "http://192.168.86.1:3000",
-        "http://192.168.86.1:3001"
-    ],
+    allow_origins=frontend_origins(os.environ.get("HSF_FRONTEND_ORIGINS")),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
