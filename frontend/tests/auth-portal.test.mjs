@@ -30,6 +30,79 @@ test('an unknown email receives the same sign-in guidance', async t => {
   assert.doesNotMatch(env.ui.text(), /Signups not allowed/);
 });
 
+test('Supabase controls availability and local flags can only disable providers', async t => {
+  const env = setup(t, { googleEnabled: true, googleFlag: 'false' });
+  await env.ui.settle();
+  const requests = env.requests.filter(item => item.path === '/auth/v1/settings');
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].headers.get('apikey'), 'test-anon-key');
+  assert.equal(requests[0].headers.has('authorization'), false);
+  const button = env.ui.find(node => node.type === 'button' && env.ui.text(node).trim() === 'Sign in with Google');
+  assert.equal(button.props.disabled, true);
+  assert.doesNotMatch(env.ui.text(), /Microsoft/);
+});
+
+test('a settings outage keeps password sign-in working and offers a retry', async t => {
+  const env = setup(t, { settingsError: true });
+  await env.ui.settle();
+  assert.match(env.ui.text(), /Refresh the page or use email/);
+  assert.doesNotMatch(env.ui.text(), /Microsoft/);
+  env.ui.fill();
+  await env.ui.submit();
+  await env.ui.settle();
+  assert.ok(env.redirects.includes('/projects'));
+});
+
+test('Google stays disabled until configured and Microsoft is hidden even if enabled', async t => {
+  const env = setup(t, { googleFlag: 'true', microsoftEnabled: true });
+  await env.ui.settle();
+  const google = env.ui.find(node => node.type === 'button' && env.ui.text(node).trim() === 'Sign in with Google');
+  assert.equal(google.props.disabled, true);
+  assert.match(env.ui.text(), /Google sign-in will be available after setup/);
+  await google.props.onClick();
+  assert.deepEqual(env.providerRedirects, []);
+  assert.doesNotMatch(env.ui.text(), /Microsoft/);
+});
+
+test('Google works without Microsoft settings and uses the local callback', async t => {
+  const env = setup(t, { googleEnabled: true });
+  await env.ui.settle();
+  const google = env.ui.find(node => node.type === 'button' && env.ui.text(node).trim() === 'Sign in with Google');
+  assert.equal(google.props.disabled, false);
+  await google.props.onClick();
+  assert.equal(env.providerRedirects.length, 1);
+  const redirect = new URL(env.providerRedirects[0]);
+  assert.equal(redirect.searchParams.get('provider'), 'google');
+  assert.equal(redirect.searchParams.get('redirect_to'), 'http://localhost:3000/auth/provider');
+  assert.ok(redirect.searchParams.get('code_challenge'));
+});
+
+test('Google, magic link and reset are grouped below password sign-in', async t => {
+  const env = setup(t, { googleEnabled: true, microsoftEnabled: true });
+  await env.ui.settle();
+  const options = env.ui.find(node => node.props['aria-labelledby'] === 'other-sign-in-options');
+  assert.ok(options);
+  assert.match(env.ui.text(options), /magic link.*Sign in with Google.*Forgot password\?/);
+  assert.doesNotMatch(env.ui.text(), /Microsoft/);
+});
+
+test('organization signup offers only Google and carries the selected role through OAuth', async t => {
+  const env = setup(t, { googleEnabled: true, microsoftEnabled: true, provider: 'google', missingProfile: true });
+  await env.ui.settle();
+  env.ui.click('I am an Organization');
+  env.ui.click('Sign up');
+  const google = env.ui.find(node => node.type === 'button' && env.ui.text(node).trim() === 'Sign up with Google');
+  assert.doesNotMatch(env.ui.text(), /Microsoft/);
+  assert.ok(google);
+  await google.props.onClick();
+  assert.equal(new URL(env.providerRedirects[0]).searchParams.get('provider'), 'google');
+  await env.providerSignIn.finishProviderSignIn('provider-code', env.sessionStorage);
+  const request = env.requests.find(item => item.path === '/rest/v1/rpc/hsf_complete_provider_signup');
+  assert.equal(request.body.account_role, 'nonprofit');
+  assert.equal(request.headers.get('Authorization'), `Bearer ${env.accessToken}`);
+  assert.equal(env.sessionStorage.getItem('hsf-provider-signup-role'), null);
+});
+
 test('signup with an already registered email explains how to use the existing role', async t => {
   const env = setup(t, { existingEmail: true });
   await env.ui.settle();

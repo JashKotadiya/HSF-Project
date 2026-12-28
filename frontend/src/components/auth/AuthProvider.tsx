@@ -4,6 +4,8 @@ import { createContext, useContext, useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import supabase from "@/lib/supabase";
 import { AppRole, normalizeRoleFromUser } from "@/lib/roles";
+import { isProviderAccount } from "@/lib/providerAccount";
+import ProviderRolePicker from "@/components/auth/ProviderRolePicker";
 
 type AuthState = {
   /** True until the session and the user's role are both known. */
@@ -19,12 +21,13 @@ export function useAuth() {
 }
 
 /** Looks up the role in `profiles`, creating the row from signup metadata if it's missing. */
-async function resolveRole(user: User): Promise<AppRole> {
+async function resolveRole(user: User): Promise<AppRole | null> {
   const { data: profile } = await supabase
     .from("profiles")
     .select("role")
     .eq("id", user.id)
     .maybeSingle();
+  if (!profile && isProviderAccount(user)) return null;
   const role = normalizeRoleFromUser(profile, user);
   if (!profile) {
     await supabase.from("profiles").upsert([{ id: user.id, role }]);
@@ -70,7 +73,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
           }
         } catch {
           if (!cancelled && currentUserId === user.id) {
-            setState({ loading: false, user, role: normalizeRoleFromUser(null, user) });
+            setState({ loading: false, user, role: isProviderAccount(user) ? null : normalizeRoleFromUser(null, user) });
           }
         }
       }, 0);
@@ -82,5 +85,6 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     };
   }, []);
 
+  if (!state.loading && state.user && !state.role) return <ProviderRolePicker />;
   return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>;
 }
