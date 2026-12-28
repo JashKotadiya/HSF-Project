@@ -16,7 +16,9 @@ Start in **My Profile**, go to **Browse Projects**, apply, then check **My Proje
 
 ![Illustration of the organization top menu](images/organization-navigation.png)
 
-Start in **Settings**, create a post in **My Projects**, review **Applicants**, then report the outcome.
+After launch of organization review, new organizers verify their email and complete **Registration**. Provide a public listing, describe who you serve and how volunteers can help, and give your full name and work email. If HSF requests a correction, update the form and submit it again. Existing test accounts keep their access.
+
+Once approved, start in **Settings**, create a post in **My Projects**, review **Applicants**, then report the outcome.
 
 These are the usual steps for each account type. **Messages** and **Help** are available from the top menu at any point.
 
@@ -93,6 +95,8 @@ Application and decision emails work only after the hosting team configures and 
 Open **Help** for common questions and answers. The **AI help** box can answer questions about using the website. Simple questions, such as "Where is the project page?", are answered straight from the help guide. Other questions are sent to Google's Gemini service, and those answers may be wrong. If a quick answer misses the point, choose **Ask the AI instead**. Do not put passwords, private messages, or personal information into the question. The assistant cannot apply, send messages, approve people, or change your account. The full assistant remains on the Help page.
 
 ![Common questions on the Help page](images/help-questions-screen.png)
+
+HSF Impact staff can open **Organization Review**. Check the public listing, the organizer’s authority and the volunteer work described. Approve when all three checks pass. When declining, include a reason the organizer can act on. Keep private details in **Internal notes**. Ask another staff member to review your own request.
 
 People approved for HSF reporting also see **HSF Impact** in the top menu. Its current report counts completed projects where the organization answered **Yes** to receiving something useful. It also shows how many organizations answered and how many have not answered. An unanswered project is unknown, not a **No**. This is a self-reported project count. It does not include consultations, volunteer hours, or a dollar value. HSF still needs to confirm whether this is the measure it wants to use officially.
 

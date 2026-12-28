@@ -54,4 +54,4 @@ These cases are covered by `tests/project-outcomes.test.cjs` and `frontend/tests
 - Organizations that answer may differ from those that don't, so read the count together with response coverage.
 - A Yes doesn't measure how much value was received.
 - Reopened projects are left out while they are active. An answer from a previous owner is ignored after a transfer, and deleting a project deletes its answer.
-- Consultations are not included. They depend on the definition in #45.
+- Consultation reporting is deferred until HSF requests it. [Issue #45](https://github.com/JashKotadiya/HSF-Project/issues/45) tracks the decision. [PR #167](https://github.com/JashKotadiya/HSF-Project/pull/167) preserves the prototype. Before enabling it, agree on which sessions count, who records them and how to avoid duplicates.

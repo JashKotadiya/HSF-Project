@@ -8,9 +8,9 @@ import { getOrganizationRegistration, organizationStatusLabel, saveOrganizationR
 
 const fields = [
   { name: "organization_name", label: "Organization name", maxLength: 150 },
-  { name: "public_reference", label: "Website or public reference", maxLength: 500 },
-  { name: "description", label: "Short description", maxLength: 1500 },
-  { name: "organizer_name", label: "Your name", maxLength: 150 },
+  { name: "public_reference", label: "Official website or public directory listing", maxLength: 500 },
+  { name: "description", label: "Who do you serve and how will volunteers help?", maxLength: 1500 },
+  { name: "organizer_name", label: "Your full name", maxLength: 150 },
 ] as const;
 const inputClass = "mt-1 w-full rounded-lg border border-[#AEC0CF] bg-white px-3 py-2";
 
@@ -91,6 +91,7 @@ export default function OrganizationRegistrationPage() {
             {" "}<a className="hsf-link" href="https://www.humanserviceforum.org/contact-us/">Contact HSF about your request</a>.
           </p>}
           {canEdit && (user?.email_confirmed_at ? <form key={request?.revision ?? 0} className="space-y-4" onSubmit={submit}>
+            <p>HSF checks your public listing, your connection to the organization and the work volunteers will do. Use a work email and leave out private client information.</p>
             <fieldset disabled={saving} className="space-y-4">
               {fields.map(({ name, label, maxLength }) => <label key={name} className="block text-sm font-semibold">
                 {label}
