@@ -127,3 +127,13 @@ test('temporary login clients cannot persist sessions or consume URL callbacks',
   }
   assert.notEqual(temporary[0].auth.storageKey, temporary[1].auth.storageKey);
 });
+
+test('magic links preserve the exact notification destination without an external redirect', async t => {
+  const env = setup(t);
+  for (const next of ['/messages?application=abc', '/nonprofit/registration', '//other.test', '/a/..//other.test']) {
+    await env.emailAuth.requestEmailLink('magic', env.user.email, 'http://localhost:3000', next);
+    const redirect = new URL(env.requests.at(-1).search.get('redirect_to'));
+    assert.equal(redirect.origin, 'http://localhost:3000');
+    assert.equal(redirect.searchParams.get('next'), next.includes('other.test') ? null : next);
+  }
+});

@@ -1,4 +1,4 @@
-import supabase from "@/lib/supabase";
+import supabase, { getMessagePushPublicKey } from "@/lib/supabase";
 
 /**
  * Browser side of message push (#102). The database side (#101) is in
@@ -6,7 +6,8 @@ import supabase from "@/lib/supabase";
  */
 export const PUSH_WORKER_PATH = "/message-push-sw.js";
 const OWNER_KEY = "hsf-message-push-owner";
-const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_MESSAGE_PUSH_VAPID_PUBLIC_KEY ?? "";
+let publicKey = process.env.NEXT_PUBLIC_MESSAGE_PUSH_VAPID_PUBLIC_KEY ?? "";
+let keyRequest: Promise<string> | undefined;
 const STORAGE_ERROR = "Allow site storage in your browser to turn on notifications on this device.";
 let cleanupVersion = 0;
 
@@ -31,7 +32,7 @@ function getBrowserPushSupport() {
 
 export function getPushSupport(): PushState | "supported" {
   const support = getBrowserPushSupport();
-  return support === "supported" && !VAPID_PUBLIC_KEY ? "unconfigured" : support;
+  return support === "supported" && !publicKey ? "unconfigured" : support;
 }
 
 export function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
@@ -71,7 +72,7 @@ async function currentSubscription() {
 function usesOurKey(subscription: PushSubscription) {
   const key = subscription.options?.applicationServerKey;
   if (!key) return true; // Some browsers don't expose it; registration will catch a mismatch.
-  const ours = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
+  const ours = urlBase64ToUint8Array(publicKey);
   const theirs = new Uint8Array(key);
   return theirs.length === ours.length && theirs.every((byte, i) => byte === ours[i]);
 }
@@ -92,12 +93,19 @@ async function findMyRegistration(endpoint: string): Promise<string | null> {
 
 /** The real state for this device and account — never assumes "on". */
 export async function readPushState(): Promise<PushState> {
-  const support = getPushSupport();
+  const support = getBrowserPushSupport();
   if (support !== "supported") return support;
   if (Notification.permission === "denied") return "blocked";
+  // Fetch before the user clicks so requestPermission stays inside the gesture.
+  if (!publicKey) {
+    keyRequest ??= getMessagePushPublicKey().catch(() => "").finally(() => { keyRequest = undefined; });
+    publicKey = await keyRequest;
+    if (!publicKey) return "unconfigured";
+  }
   const subscription = await currentSubscription();
   if (!subscription) return "off";
   if (Notification.permission !== "granted") return "off";
+  if (!usesOurKey(subscription)) return "expired";
   return (await findMyRegistration(subscription.endpoint)) ? "on" : "expired";
 }
 
@@ -149,7 +157,7 @@ export async function enablePush(userId: string): Promise<PushState> {
     try {
       subscription ??= await registration.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+        applicationServerKey: urlBase64ToUint8Array(publicKey),
       });
     } catch {
       throw new PushError("Your browser couldn't create a notification subscription. Try again in a moment.");

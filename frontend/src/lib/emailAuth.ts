@@ -1,6 +1,7 @@
 import supabase, { createLoginClient } from "@/lib/supabase";
+import { loginPathFor } from "@/lib/returnPath";
 
-export async function requestEmailLink(mode: "magic" | "recovery", email: string, origin: string) {
+export async function requestEmailLink(mode: "magic" | "recovery", email: string, origin: string, next?: string | null) {
   const address = email.trim();
   if (mode === "recovery") {
     const { error } = await supabase.auth.resetPasswordForEmail(address, {
@@ -12,7 +13,7 @@ export async function requestEmailLink(mode: "magic" | "recovery", email: string
 
   const { error } = await supabase.auth.signInWithOtp({
     email: address,
-    options: { shouldCreateUser: false, emailRedirectTo: new URL("/", origin).href },
+    options: { shouldCreateUser: false, emailRedirectTo: new URL(loginPathFor(next), origin).href },
   });
   // Supabase may return this error when signup is disabled and the address is unknown.
   if (error && error.code !== "otp_disabled" && error.code !== "user_not_found") {

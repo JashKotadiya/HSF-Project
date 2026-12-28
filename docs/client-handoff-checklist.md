@@ -31,7 +31,7 @@ Complete this with HSF and the hosting owner before the public launch. The boxes
 - [ ] Choose the hosting provider, domain, account owners, costs, and renewals.
 - [ ] Agree with HSF on the official meaning of the HSF Impact measure. It currently counts completed projects with a self-reported useful Yes answer.
 - [ ] Decide whether HSF needs a staff screen for account management, content editing, and exports. Those screens do not currently exist.
-- [ ] Decide whether message email alerts, browser alerts, and other planned improvements are needed for launch. The current Messages page must be checked for replies.
+- [ ] Verify [message email](email-setup.md#scheduled-message-and-organization-emails) in a controlled inbox and [push alerts](message-push.md) on opted-in devices. Check that both links return to the correct conversation after sign-in.
 - [ ] Review the open [GitHub issues](https://github.com/JashKotadiya/HSF-Project/issues) for remaining testing and planned work. Assign an owner and launch decision to each relevant issue.
 
 **Handoff completed by:** [names and roles]  **Date:** [date]  **Next review:** [date]

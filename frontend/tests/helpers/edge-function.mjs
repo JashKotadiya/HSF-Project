@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { createClient } from '@supabase/supabase-js';
@@ -23,7 +24,7 @@ const compile = file => ts.transpileModule(fs.readFileSync(file, 'utf8'), {
 export function loadFunction(name, { env, fetch }) {
   let handler;
   const context = vm.createContext({
-    console, Response, Request, Headers, URL, TextEncoder, AbortController, setTimeout, clearTimeout, fetch,
+    console, Response, Request, Headers, URL, TextEncoder, AbortController, AbortSignal, setTimeout, clearTimeout, fetch,
     Deno: { env: { get: key => env[key] }, serve: fn => { handler = fn; } },
   });
   const modules = new Map();
@@ -38,6 +39,7 @@ export function loadFunction(name, { env, fetch }) {
   }
 
   function requireFrom(dir, id) {
+    if (id === 'node:crypto') return { timingSafeEqual };
     if (id === 'npm:@supabase/supabase-js@2') {
       return {
         createClient: (url, key) => createClient(url, key, {
@@ -142,8 +144,9 @@ export function createBackend({ tables = {}, users = {}, sessions = {}, emailFai
     const admin = url.pathname.match(/^\/auth\/v1\/admin\/users\/([^/]+)$/);
     if (admin) {
       if (authFailures.includes(admin[1])) return jsonResponse({ message: 'auth unavailable' }, 500);
-      const email = users[admin[1]];
-      return email ? jsonResponse({ id: admin[1], email }) : jsonResponse({ message: 'User not found' }, 404);
+      const user = users[admin[1]];
+      if (!user) return jsonResponse({ message: 'User not found' }, 404);
+      return jsonResponse({ id: admin[1], ...(typeof user === 'string' ? { email: user } : user) });
     }
 
     const table = url.pathname.match(/^\/rest\/v1\/([^/]+)$/)?.[1];

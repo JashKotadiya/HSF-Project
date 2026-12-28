@@ -429,3 +429,8 @@ entrypoint = "./functions/send-status-email/index.ts"
 enabled = true
 verify_jwt = false
 entrypoint = "./functions/send-message-push/index.ts"
+
+[functions.send-notification-emails]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/send-notification-emails/index.ts"
