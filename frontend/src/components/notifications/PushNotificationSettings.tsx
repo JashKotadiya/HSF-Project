@@ -70,11 +70,9 @@ export default function PushNotificationSettings({ userId }: { userId: string })
   }, [userId]);
 
   return (
-    <section aria-labelledby="push-heading" className="hsf-panel mb-6 p-6">
-      <h2 id="push-heading" className="text-base font-medium tracking-tight text-[#1A1A1A]">Message notifications</h2>
-      <p className="mt-1 text-sm text-[#5B6B7C]">
-        Get a notification on this device when someone sends you a message. It only says you have a new
-        message, not what it says. You can turn it off here at any time, and messaging works the same either way.
+    <div className="pb-5">
+      <p className="text-sm text-[#5B6B7C]">
+        Get an alert on this device when a new message arrives. Message content stays private.
       </p>
 
       <p role="status" aria-live="polite" className="mt-3 text-sm font-medium text-[#1A1A1A]">
@@ -100,6 +98,6 @@ export default function PushNotificationSettings({ userId }: { userId: string })
           <button type="button" disabled={busy} onClick={() => run(lastAction.current)} className={SECONDARY}>Try again</button>
         )}
       </div>
-    </section>
+    </div>
   );
 }

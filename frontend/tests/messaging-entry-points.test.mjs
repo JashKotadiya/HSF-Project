@@ -2,6 +2,24 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mount, json } from './helpers/components.mjs';
 
+for (const role of ['volunteer', 'nonprofit', null]) {
+  test(`message notification controls are scoped to the signed-in account (${role ?? 'guest'})`, async t => {
+    const ui = mount(t, 'components/messaging/MessagingInbox.tsx', {
+      auth: { user: role ? { id: role + '-account' } : null, role, loading: false },
+      stubs: {
+        '@/components/messaging/useConversations': { useConversations: () => ({ conversations: [] }) },
+        '@/components/messaging/MessagingWorkspace': { __esModule: true, default: 'MessagingWorkspace' },
+        '@/components/notifications/PushNotificationSettings': { __esModule: true, default: 'PushNotificationSettings' },
+      },
+    });
+    await ui.settle();
+    const toggles = ui.all(node => node.type === 'summary' && ui.text(node) === 'Message notifications');
+    const settings = ui.all(node => node.type === 'PushNotificationSettings');
+    assert.equal(toggles.length, role ? 1 : 0);
+    assert.deepEqual(settings.map(node => node.props.userId), role ? [role + '-account'] : []);
+  });
+}
+
 test('volunteer cards no longer duplicate the shared messaging control', async t => {
   const ui = mount(t, 'app/volunteer/projects/page.tsx', {
     auth: { user: { id: 'volunteer' }, role: 'volunteer', loading: false },

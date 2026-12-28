@@ -4,6 +4,8 @@ New messages queue a generic notification for each opted-in device of the other 
 
 ## Browser integration for #102
 
+Sign in as a volunteer or organization, open **Messages**, and expand **Message notifications**. Choose **Enable notifications** to opt in or **Turn off on this device** to unsubscribe. If the worker is unavailable, messaging still works and the panel offers a configuration check.
+
 The volunteer or organization opts in before the browser requests permission. Use the public VAPID key as the browser subscription's `applicationServerKey`. These RPCs use the signed-in account and do not take an account ID.
 
 | RPC | Arguments | Result |

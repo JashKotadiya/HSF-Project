@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthProvider";
 import MessagingWorkspace from "@/components/messaging/MessagingWorkspace";
+import PushNotificationSettings from "@/components/notifications/PushNotificationSettings";
 import { useConversations } from "@/components/messaging/useConversations";
 import { messageLink } from "@/lib/messaging";
 import type { AppRole } from "@/lib/roles";
@@ -35,6 +36,10 @@ function Inbox({ userId, role, applicationId }: { userId: string; role: AppRole;
     <main className="hsf-page">
       <PageHeader title="Messages" subtitle="Every conversation, connected to a project." />
       <div className="hsf-shell py-8 sm:py-10">
+        <details className="hsf-panel mb-5 px-5">
+          <summary className="cursor-pointer py-3 font-semibold text-[#114160]">Message notifications</summary>
+          <PushNotificationSettings userId={userId} />
+        </details>
         <MessagingWorkspace
           userId={userId}
           role={role}
