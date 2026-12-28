@@ -47,7 +47,15 @@ export default function PushNotificationSettings({ userId }: { userId: string })
     let active = true;
     const refresh = () => {
       if (document.visibilityState !== "visible") return;
-      readPushState().then((next) => active && setState(next)).catch(() => undefined);
+      readPushState().then((next) => {
+        if (active) { setState(next); setError(null); }
+      }).catch(() => {
+        if (active) {
+          lastAction.current = "check";
+          setState(null);
+          setError("We couldn't check notification settings. Check your connection and try again.");
+        }
+      });
     };
     refresh();
     // Another tab or the browser may change things: recheck when the tab comes back or the worker says so.
@@ -62,15 +70,13 @@ export default function PushNotificationSettings({ userId }: { userId: string })
   }, [userId]);
 
   return (
-    <section aria-labelledby="push-heading" className="hsf-panel mb-6 p-6">
-      <h2 id="push-heading" className="text-base font-medium tracking-tight text-[#1A1A1A]">Message notifications</h2>
-      <p className="mt-1 text-sm text-[#5B6B7C]">
-        Get a notification on this device when someone sends you a message. It only says you have a new
-        message, not what it says. You can turn it off here at any time, and messaging works the same either way.
+    <div className="pb-5">
+      <p className="text-sm text-[#5B6B7C]">
+        Get an alert on this device when a new message arrives. Message content stays private.
       </p>
 
       <p role="status" aria-live="polite" className="mt-3 text-sm font-medium text-[#1A1A1A]">
-        {state === null ? "Checking notification settings…" : STATUS_TEXT[state]}
+        {state === null ? (error ? "" : "Checking notification settings…") : STATUS_TEXT[state]}
       </p>
       {error && <p role="alert" className="mt-2 text-sm text-[#B91C1C]">{error}</p>}
 
@@ -85,13 +91,13 @@ export default function PushNotificationSettings({ userId }: { userId: string })
             {busy ? "Working…" : "Turn off on this device"}
           </button>
         )}
-        {state === "blocked" && (
+        {(state === "blocked" || state === "unconfigured") && !error && (
           <button type="button" disabled={busy} onClick={() => run("check")} className={SECONDARY}>Check again</button>
         )}
         {error && (
           <button type="button" disabled={busy} onClick={() => run(lastAction.current)} className={SECONDARY}>Try again</button>
         )}
       </div>
-    </section>
+    </div>
   );
 }

@@ -75,7 +75,8 @@ create or replace view public.notification_email_candidates as
   where j.created_at > now() - interval '48 hours' and (
     (
       m.sender_id <> j.recipient_id and (
-        (m.sender_id::text = a.volunteer_id::text and j.recipient_id::text = p.user_id::text)
+        (m.sender_id::text = a.volunteer_id::text and j.recipient_id::text = p.user_id::text
+          and public.organization_account_can_manage(j.recipient_id))
         or (m.sender_id::text = p.user_id::text and j.recipient_id::text = a.volunteer_id::text)
       )
     )

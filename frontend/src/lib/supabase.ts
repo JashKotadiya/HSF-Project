@@ -39,6 +39,17 @@ const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   },
 });
 
+export async function getMessagePushPublicKey() {
+  const response = await fetch(new URL("/functions/v1/send-message-push/public-key", supabaseUrl), {
+    credentials: "omit",
+    redirect: "error",
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) return "";
+  const { publicKey } = await response.json();
+  return typeof publicKey === "string" && /^B[A-Za-z0-9_-]{86}$/.test(publicKey) ? publicKey : "";
+}
+
 let loginClientCount = 0;
 
 /** Check credentials and role without publishing a browser session yet. */

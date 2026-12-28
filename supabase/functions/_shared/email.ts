@@ -46,6 +46,12 @@ type Message = { to: string; subject: string; html: string; reply_to?: string };
 
 export class EmailNotSentError extends Error {}
 
+// Scheduled jobs must not use up attempts during a missing or incomplete deployment.
+export function emailProviderConfigured() {
+  if (PROVIDER === "gmail") return Boolean(GMAIL_RELAY_URL?.trim() && GMAIL_RELAY_SECRET?.trim());
+  return PROVIDER === "resend" && Boolean(RESEND_API_KEY?.trim());
+}
+
 async function sendWithResend(message: Message, signal?: AbortSignal) {
   if (!RESEND_API_KEY) throw new EmailNotSentError("RESEND_API_KEY is not set");
   const res = await fetch("https://api.resend.com/emails", {
