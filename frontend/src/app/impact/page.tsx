@@ -8,6 +8,8 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import supabase from "@/lib/supabase";
 import ConsultationReport from "@/app/impact/ConsultationReport";
 
+const consultationsEnabled = process.env.NEXT_PUBLIC_CONSULTATION_REPORTING_ENABLED === "true";
+
 type Counts = { completed_projects: number; responses_received: number; useful_outcomes: number };
 type Result = { kind: "loading" | "error" | "denied" } | { kind: "ready"; counts: Counts };
 
@@ -15,7 +17,9 @@ export default function ImpactPage() {
   const { user, loading } = useAuth();
   return (
     <main className="hsf-page">
-      <PageHeader title="HSF Impact" subtitle="Project outcomes and consultations recorded by HSF." />
+      <PageHeader title="HSF Impact" subtitle={consultationsEnabled
+        ? "Project outcomes and consultations recorded by HSF."
+        : "What organizations report receiving from completed projects."} />
       <div className="mx-auto max-w-5xl px-6 py-10">
         {loading ? <p role="status">Checking your account...</p> : user ? (
           <ProjectOutcomes key={user.id} />
@@ -101,7 +105,7 @@ function ProjectOutcomes() {
       <p className="text-sm text-[#5B6B7C]">
         Each completed project counts once. Organizations self-report whether they received something useful. Unanswered projects have an unknown outcome.
       </p>
-      <ConsultationReport />
+      {consultationsEnabled && <ConsultationReport />}
     </section>
   );
 }

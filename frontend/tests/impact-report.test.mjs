@@ -9,7 +9,6 @@ async function open(t, respond) {
   const ui = mount(t, 'app/impact/page.tsx', {
     auth,
     fetch: request => {
-      if (request.url.pathname.endsWith('/rpc/get_completed_consultations')) return json(0);
       if (request.url.pathname.endsWith('/rpc/get_project_outcome_metrics')) return respond();
       throw new Error(`Unexpected request ${request.method} ${request.url}`);
     },
@@ -19,9 +18,17 @@ async function open(t, respond) {
 }
 const figures = ui => ui.all(node => node.type === 'dd').map(node => ui.text(node).trim());
 
+test('the default Impact report needs only the project metrics and hides consultation entry', async t => {
+  const ui = await open(t, () => counts(1, 1, 1));
+  assert.deepEqual(ui.requests.map(request => request.url.pathname), ['/rest/v1/rpc/get_project_outcome_metrics']);
+  assert.doesNotMatch(ui.text(), /consultation/i);
+  assert.equal(ui.find(node => node.type === 'form'), undefined);
+});
+
 test('staff record a consultation separately and a failed correction does not report success', async t => {
   const ui = mount(t, 'app/impact/page.tsx', {
     auth,
+    env: { NEXT_PUBLIC_CONSULTATION_REPORTING_ENABLED: 'true' },
     fetch: ({ url, body }) => {
       if (url.pathname.endsWith('/get_project_outcome_metrics')) return counts(1, 1, 1);
       if (url.pathname.endsWith('/get_completed_consultations')) return json(0);

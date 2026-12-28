@@ -25,6 +25,11 @@ for the same call would count it twice, so check the log first.
 
 ## Setup and limits
 
+Consultation reporting is off by default. Leave `NEXT_PUBLIC_CONSULTATION_REPORTING_ENABLED`
+unset until HSF agrees on the counting rules and staff workflow. After installing
+the database functions below, set it to `true` and rebuild the frontend to show
+the form and total. Database permissions still determine who can use them.
+
 Apply [project_outcomes.sql](../supabase/project_outcomes.sql) and then
 [consultations.sql](../supabase/consultations.sql) in a test project. Use
 the same server-managed reporting permission as the [project report](value-received-metric.md).
