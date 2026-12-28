@@ -28,7 +28,7 @@ declare
   target_id public.posts.id%type := p_project_id;
   answer boolean;
 begin
-  if caller is null or not exists (
+  if not public.organization_can_manage() or not exists (
     select 1 from public.posts p
     where p.id = target_id and p.user_id::text = caller::text and lower(p.status::text) = 'closed'
   ) then
@@ -49,8 +49,8 @@ declare
   target_id public.posts.id%type := p_project_id;
   answer boolean;
 begin
-  if caller is null then
-    raise exception 'Sign in required' using errcode = '42501';
+  if not public.organization_can_manage() then
+    raise exception 'Organization approval is required' using errcode = '42501';
   end if;
   if p_useful is null then
     raise exception 'A response is required' using errcode = '22023';

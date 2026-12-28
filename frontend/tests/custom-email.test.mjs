@@ -34,7 +34,10 @@ const env = {
 };
 
 function setup({ app = application(), profiles = [], backend: backendOptions = {}, extraEnv = {} } = {}) {
-  const backend = createBackend({ tables: { applications: [app], posts: [project], profiles }, users, sessions, ...backendOptions });
+  const backend = createBackend({
+    tables: { applications: [app], posts: [project], profiles }, users, sessions, ...backendOptions,
+    rpc: { organization_account_can_manage: () => true, ...backendOptions.rpc },
+  });
   const handler = loadFunction('send-custom-email', { env: { ...env, ...extraEnv }, fetch: backend.fetch });
   return { backend, handler };
 }
@@ -66,6 +69,12 @@ test('a signed-in organization cannot email applicants to someone else\'s projec
   const { backend, handler } = setup();
   const response = await send(handler, undefined, { token: OTHER_TOKEN });
   assert.equal(response.status, 403);
+  assert.equal(backend.emails.length, 0);
+});
+
+test('an organization awaiting approval cannot email its applicants', async () => {
+  const { backend, handler } = setup({ backend: { rpc: { organization_account_can_manage: () => false } } });
+  assert.equal((await send(handler)).status, 403);
   assert.equal(backend.emails.length, 0);
 });
 

@@ -19,6 +19,9 @@ async function fixture(t, projectIdType = 'bigint') {
     create function auth.uid() returns uuid language sql stable as $$
       select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
     $$;
+    create function public.organization_can_manage() returns boolean language sql stable as $$
+      select auth.uid() is not null
+    $$;
     create table auth.users (id uuid primary key, raw_app_meta_data jsonb, raw_user_meta_data jsonb);
     create table public.posts (id ${projectIdType} primary key, user_id uuid, status text);
     insert into auth.users values

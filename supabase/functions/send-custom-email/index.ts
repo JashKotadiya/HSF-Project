@@ -77,6 +77,13 @@ Deno.serve(async (req) => {
     if (!post || post.user_id !== sender.id) {
       return json({ error: "You can only email applicants to your own projects." }, 403);
     }
+    const { data: canManage, error: accessError } = await supabase.rpc(
+      "organization_account_can_manage", { p_user: sender.id },
+    );
+    if (accessError) throw accessError;
+    if (canManage !== true) {
+      return json({ error: "Organization approval is required to email applicants." }, 403);
+    }
 
     const to = await accountEmail(app.volunteer_id);
     if (!to) return json({ error: "This applicant has no email address." }, 400);
